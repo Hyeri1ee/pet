@@ -217,9 +217,8 @@ answers (raw_value + level + keywords) ──1:1──▶ balls (today / event /
 | 항목 | 영향받는 곳 |
 | --- | --- |
 | 단기 · 장기 질문의 **문구 · 게임 내용** (Figma "나중에 추가") | `questions.body` · `interaction_key` · `config` |
-| 게임 결과 → 5단계 변환 규칙, 한줄평 키워드 → 5단계 규칙 (AI 흐름은 [developEdge 제안](../developEdge/AI-키워드-추출-개발방법.md), 미확정) | `submit_answer` · `questions.config` |
+| 게임 결과 → 5단계 변환 규칙, 한줄평 키워드 → 5단계 규칙 (AI 방식은 [developEdge 문서](../developEdge/AI-키워드-추출-개발방법.md), 확정) | `submit_answer` · `questions.config` |
 | 한줄평 **"유령이 결과 확인" 말풍선** 유지 여부 (AI 오류가 심하지 않으면 없애는 방향) | 앱 로직 (저장 칸은 같음) |
-| 이벤트 구슬을 오늘의 구슬과 **따로 1개** 줄지 (Figma "확정 필요") | `balls.kind` |
 | 구슬 5색 · 이벤트 · 특별 구슬 디자인 | `balls.color` 식 · 앱 |
 | 구슬 넣기 연출이 별도 창인지 | 앱 |
 | 재출제되는 주 · 달에 **새 질문도 같이** 낼지 / 질문 순환(5 → 1) | `draw_daily_questions` · `unique` 규칙 ([03 메모](03-question-deliveries.md)) |
