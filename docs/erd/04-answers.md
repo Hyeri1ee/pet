@@ -1,6 +1,6 @@
 # 4. answers — 내가 한 답변
 
-> **개정 (2026-12-05)**: Figma `IA_To be` 기준. **0~100 `score` 를 없애고 `level`(5단계) + `keywords`(한줄평 키워드)** 로 바꿈
+> **개정 (2026-12-05)**: Figma `IA_To be` 기준. 결과는 **`level`(5단계) + `keywords`(한줄평 키워드)** 로 저장
 > 기획 근거: Figma `IA_To be` 3 · 4 · 5, 11. 저장되는 정보 ("날짜, 질문 종류, 질문, 답변, 한줄평 키워드, 최종 결과(5단계), 구슬 색")
 > 앞 단계: [question_deliveries](03-question-deliveries.md) / 다음 단계: [balls](05-balls.md)
 
@@ -20,7 +20,7 @@
 | 1 | 아주 나쁨 | 😡 | 빨강 |
 
 - 이모지 · 한줄평 · 게임 **모두 마지막에 같은 5단계**로 바뀜 → 구슬 색이 같은 기준
-- ~~퇴사각 지수 숫자 · 0~100 점수 · 변환(도장 · 풍선 · 서류 · HP · 3지선다)~~: **Figma To be에 없음 → 제외.** 결과는 5단계 + 구슬 색으로만 저장
+- 결과는 5단계 + 구슬 색으로만 저장
 
 ## 질문 종류별로 저장되는 모양
 
@@ -100,7 +100,6 @@ await supabase.rpc('submit_answer', { delivery_id: '…', raw_value: '…', leve
 5. `answers` 에 한 줄 저장 (`ball_id` 포함)
 6. `question_deliveries.status` 를 `answered` 로
 7. 함수가 **"새 구슬이 생겼다"** 를 돌려줌 → 앱이 구슬 넣기 연출을 보여줌 (버튼 없이 바로)
-- ~~8. 친밀도 요인 `answer` 쌓기 (`intimacy_logs`)~~: **Figma To be에 없음 → 보류(MVP 제외).** 호출하지 않음
 
 ## SQL 초안
 
@@ -142,20 +141,20 @@ limit 10;
 - 인덱스는 공통 규칙의 `(user_id, created_at)` 대신 **`(user_id, answer_date)`**: 화면이 날짜로 조회해서. 키워드 집계는 데이터가 적어 GIN 인덱스 없이도 충분 (느려지면 `keywords` 에 GIN 추가)
 
 ## 결정 · 메모
-- **Figma 개정 (2026-12-05)**: `score numeric (0~100)` **삭제** → `level smallint (1~5)` + `keywords text[]` 추가. `raw_value` 는 그대로 유지 (이모지 · 한줄평 원문 · 게임 결과)
+- **Figma 개정 (2026-12-05)**: `level smallint (1~5)` + `keywords text[]`. `raw_value` 는 이모지 · 한줄평 원문 · 게임 결과
 - **`ball_id` 가 unique**: 이제 구슬 1개 = 답 1개 (오늘의 구슬에 답 1~3개가 섞이던 구조는 **Figma To be에 없음 → 제외**). 하루 구슬 최대 3개 = 오늘의 + 이벤트 + 특별
 - **`confidence` · LLM 칸 없음**: Figma 에 없음. 키워드 추출 방법 제안은 [developEdge 문서](../developEdge/AI-키워드-추출-개발방법.md)(미확정)에만 있음
 - **한줄평 "결과 확인" 말풍선은 미확정**: 사용자가 5단계를 바로잡는 경우도 최종 `level` 한 칸만 저장하면 됨 (AI 원래 값은 저장하지 않음)
 - **`updated_at` 을 두지 않음**: 답변 수정 가능 여부는 Figma 언급 없음 ([B-4](../기획정리_추가정리필요요소.md)). 보수적으로 **한 번 답하면 끝** 유지. 한줄평 결과 확인에서 바로잡는 것은 저장 **전**의 일
 - **`level` 을 앱이 보내는 한계**: 한줄평 · 게임은 5단계 변환을 앱(또는 Edge Function)이 하므로 조작 가능성이 남음. 함수는 범위(1~5)와 `answer_type` 일치만 검사. 개인 기록이라 얻는 이득이 없어서 허용
-- ~~퇴사각 지수 계산 ([A-10](../기획정리_추가정리필요요소.md)) · 답변 → 점수 변환 ([A-9](../기획정리_추가정리필요요소.md))~~: **Figma To be에 없음 → 제외.** 대신 남은 미정: 게임 결과 → 5단계 변환 규칙 · 키워드 → 5단계 규칙(AI 제안은 developEdge)
+- 남은 미정: 게임 결과 → 5단계 변환 규칙 · 키워드 → 5단계 규칙(AI 제안은 developEdge)
 
 ## 이해 확인
 
 <details>
 <summary>질문 3개 (펼치기, 개정 전 기록)</summary>
 
-1. 점수(`score`)만 저장하지 않고 원본 값(`raw_value`)도 같이 저장하는 이유는? (→ 지금은 `level` + `raw_value`)
+1. 결과(`level`)만 저장하지 않고 원본 값(`raw_value`)도 같이 저장하는 이유는?
 2. `delivery_id` 를 unique 로 두면 어떤 일이 막힐까?
 3. 앱이 `answers` 에 직접 insert 하지 못하게 하고 DB 함수로만 저장하게 하는 이유는?
 
@@ -165,6 +164,6 @@ limit 10;
 | 2 | 다음날 같은 deliver_id 못 사용 | △ 방향은 비슷함. 정확히는 **같은 나온 질문에 답이 두 번 저장되는 것(중복 답변)** 을 막음 (버튼 두 번 누름, 요청 재전송 등) |
 | 3 | unique? → (다시) 조작 방지 | ⭕ 맞음. 앱이 직접 insert 하면 안 나온 · 만료된 질문에 답하거나 결과를 마음대로 보낼 수 있음 → 함수가 확인 |
 
-> ✅ answers 이해 완료 (2026-11-21). 2026-12-05 Figma 개정으로 `score` → `level` · `keywords` 로 바뀜
+> ✅ answers 이해 완료 (2026-11-21). 2026-12-05 Figma 개정으로 `level` · `keywords` 구조로 바뀜
 
 </details>

@@ -1,15 +1,15 @@
 # 퇴사각 펫 — 전체 ERD
 
-> 활성 테이블 7개 + 보류 1개(`intimacy_logs`)를 하나로 합친 관계도. 각 테이블의 자세한 설명 · 예시 · SQL 은 [00-진행현황.md](00-진행현황.md) 의 문서를 봄
+> 테이블 7개를 하나로 합친 관계도. 각 테이블의 자세한 설명 · 예시 · SQL 은 [00-진행현황.md](00-진행현황.md) 의 문서를 봄
 > **기준: Figma `IA_To be` (2026-12-05 개정, 팀 확정안)**. 기존 [기획정리.md](../기획정리.md) · [기획정리_추가정리필요요소.md](../기획정리_추가정리필요요소.md) 와 충돌하면 Figma 가 이김 · 기초: [Supabase 구조](00-supabase-구조.md)
 > 그림 파일: [ERD.png](ERD.png)
-> ⚠️ **ERD.png 는 개정 전(2026-11-21) 그림이라 아래 Mermaid · 표와 다름** (점수 `score`, `short`/`long` 구슬, 친밀도 포함). 이미지를 다시 만들 수 없어서 **이 문서의 Mermaid · 텍스트 도표가 최신**. PNG 는 나중에 새로 내보내야 함
+> ⚠️ ERD.png 는 개정 전 그림이라 아래 Mermaid 도표와 다름. 이 문서의 Mermaid 도표가 최신이고, PNG 는 다시 내보내야 함
+> 친밀도 · 점수 · 퇴사각 지수 폐기 (2026-12-05)
 
 ## 한 줄 요약
 - **사용자는 `auth.users`** (Supabase 가 관리) 하나. 그 사용자에게 **오늘의 질문 · 단기지표 · 장기지표**가 나오고(`question_deliveries`), 답하면(`answers`: 원문 + **5단계 `level`** + 한줄평 **키워드**) 그 답의 **구슬**(`balls`: 5단계 색)이 생김
 - 유령 이름과 **이벤트 진행 정보**(마지막으로 뜬 날 · 다음 질문 · 재출제 여부)는 `ghosts` · `ghost_events`, 취향은 `settings`
 - 질문 · 답 · 구슬 · 이벤트 진행은 **전부 DB 함수가 만들고 바꿈**. 앱은 읽기만 함 (조작 방지). 이름과 설정만 앱이 직접 바꿈
-- 친밀도(`intimacy_logs`, `ghosts.intimacy_score` / `stage`, `add_intimacy`)는 **Figma To be에 없음 → 보류(MVP 제외)**
 
 ## 질문 · 구슬 규칙 (Figma 요약)
 
@@ -35,7 +35,6 @@ erDiagram
     balls ||--|| answers : "1구슬 = 1답"
     ghosts ||--o{ ghost_events : "단기 · 장기 진행 (2줄)"
     questions ||--o{ ghost_events : "마지막 · 재출제 질문"
-    ghosts ||..o{ intimacy_logs : "보류 (Figma To be에 없음)"
 
     auth_users {
         uuid id PK "Supabase 관리"
@@ -91,8 +90,6 @@ erDiagram
     ghosts {
         uuid user_id PK, FK
         text name
-        int intimacy_score "보류"
-        smallint stage "보류"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -105,15 +102,6 @@ erDiagram
         uuid reissue_question_id FK "다시 낼 질문"
         bool last_was_reissue "직전이 재출제였나"
         timestamptz updated_at
-    }
-    intimacy_logs {
-        uuid id PK "보류"
-        uuid user_id FK
-        text source "stroke | answer | presence"
-        int amount
-        int points
-        date log_date
-        timestamptz created_at
     }
     settings {
         uuid user_id PK, FK
@@ -138,7 +126,6 @@ erDiagram
 
 - `answers` · `balls` · `question_deliveries` 에도 `user_id` 가 있음 (`auth.users.id` 를 가리킴, RLS 용)
 - `ghost_events.user_id` 는 `ghosts.user_id` 를 가리킴. `(user_id, kind)` 가 기본키 (유령당 `short` · `long` 2줄)
-- **보류 표시**: 점선(`..`) 관계 · `intimacy_logs` 전체 · `ghosts.intimacy_score` / `stage` 는 **Figma To be에 없음 → 보류(MVP 제외)**. 활성 흐름에서 쓰지 않음
 - Mermaid 에는 배열 타입 기호가 없어서 `text_array` = `text[]`, `smallint_array` = `smallint[]`
 
 ## 관계 표
@@ -153,7 +140,6 @@ erDiagram
 | `question_deliveries` 1 → 0~1 `answers` | `answers.delivery_id` (unique) | 나온 질문에 답은 하나 (안 할 수도 있음) |
 | `balls` 1 ↔ 1 `answers` | `answers.ball_id` (unique) | 구슬 1개 = 답 1개 |
 | `questions` 1 → N `ghost_events` | `last_question_id` · `reissue_question_id` | 마지막으로 뜬 질문 · 다시 낼 질문 |
-| ~~`ghosts` 1 → N `intimacy_logs`~~ | ~~`intimacy_logs.user_id`~~ | **보류(MVP 제외)** |
 
 ## 테이블 한눈에 보기
 
@@ -164,9 +150,8 @@ erDiagram
 | 3 | `question_deliveries` | 누구에게 언제 어떤 질문이 나왔나 (재출제 표시 포함) | DB 함수 | 읽기 | [03](03-question-deliveries.md) |
 | 4 | `answers` | 내가 한 답 (원문 + 5단계 `level` + 한줄평 `keywords`) | DB 함수 | 읽기 | [04](04-answers.md) |
 | 5 | `balls` | 구슬 (오늘의 · 이벤트 · 특별한), 5단계 색 | DB 함수 | 읽기 | [05](05-balls.md) |
-| 6 | `ghosts` | 내 유령 (이름. 친밀도 칸은 보류) | 가입 트리거 | 읽기, **이름만 수정** | [06](06-ghosts.md) |
+| 6 | `ghosts` | 내 유령 (이름) | 가입 트리거 | 읽기, **이름만 수정** | [06](06-ghosts.md) |
 | 6-2 | `ghost_events` | 이벤트별 마지막으로 뜬 날 · 다음 질문 · 재출제 여부 | 가입 트리거 + DB 함수 | 읽기 | [06](06-ghosts.md) |
-| 7 | ~~`intimacy_logs`~~ | **보류(MVP 제외)**: Figma To be에 없음 | – | – | [07](07-intimacy-logs.md) |
 | 8 | `settings` | 메뉴 설정값 (질문 시간 · 근무 요일 · 크기 · 투명도 · 말 빈도 · 말풍선 시간 · 숨김 · 언어 · 자동 실행) | 가입 트리거 | 읽기 + **수정** | [08](08-settings.md) |
 
 - 공통: `user_id` 로 "내 것만 보이게" RLS. `questions` 만 모두가 같이 읽는 공용 데이터라 `user_id` 가 없음
@@ -180,10 +165,6 @@ erDiagram
 | `draw_monthly_questions()` | 함수 | **마지막 근무 요일**에 `long` 1개 (재출제 우선, 아니면 `next_seq` 순서) | 활성 | [03](03-question-deliveries.md) |
 | `submit_answer()` | 함수 | 답 검증 → `level`(5단계) 확정 (이모지는 계산, 한줄평 · 게임은 앱이 보낸 값 검사) → 구슬 만들기 → `answers` 저장(`raw_value` · `level` · `keywords`) → 질문 `answered` → "새 구슬" 반환 | 활성 | [04](04-answers.md) · [05](05-balls.md) |
 | `handle_new_user` | 트리거 (`auth.users` 에 줄이 생길 때) | `ghosts` · `settings` · `ghost_events`(short · long) 를 기본값으로 생성 | 활성 | [06](06-ghosts.md) · [08](08-settings.md) |
-| ~~`add_intimacy()`~~ | 함수 | `stroke` · `presence` 로 친밀도 기록 쌓기 | **Figma To be에 없음 → 보류(MVP 제외)** | [07](07-intimacy-logs.md) |
-| ~~`intimacy_stage(score)`~~ | 함수 | 점수 → 단계(1~5) | **보류** | [06](06-ghosts.md) |
-| ~~`add_points_to_ghost`~~ | 트리거 (`intimacy_logs`) | `ghosts.intimacy_score` 에 점수를 더함 | **보류** | [07](07-intimacy-logs.md) |
-| ~~`sync_ghost_stage`~~ | 트리거 (`ghosts.intimacy_score`) | `ghosts.stage` 를 점수로 다시 계산 | **보류** | [06](06-ghosts.md) |
 
 ## 데이터가 흐르는 모습
 
@@ -211,8 +192,6 @@ answers (raw_value + level + keywords) ──1:1──▶ balls (today / event /
 
 답 안 한 날: 구슬 · 불이익 없음. 질문 아이콘은 자정에 사라짐
   └ 단기: 다음 주에 같은 질문 1회 / 장기: 다음 달에 같은 질문 1회 (ghost_events.reissue_question_id → question_deliveries.is_reissue)
-
-(보류) 쓰다듬기 · 켜 두기 → add_intimacy() → intimacy_logs → ghosts.intimacy_score / stage   ← Figma To be에 없음
 ```
 
 ## 만드는 순서 (마이그레이션)
@@ -223,14 +202,13 @@ answers (raw_value + level + keywords) ──1:1──▶ balls (today / event /
 | --- | --- | --- |
 | 1 | `questions` (+ seed 10개) | `question_deliveries` · `ghost_events` 가 가리킴 |
 | 2 | `settings` | 가입 트리거가 insert 함 |
-| 3 | `ghosts` | `ghost_events` 가 가리킴 (친밀도 칸은 보류지만 칸은 만듦) |
+| 3 | `ghosts` | `ghost_events` 가 가리킴 |
 | 4 | `ghost_events` | `ghosts` · `questions` 가 있어야 함 |
 | 5 | `handle_new_user` 트리거 | `ghosts` · `settings` · `ghost_events` 가 있어야 함 |
 | 6 | `question_deliveries` | `questions` 가 있어야 함 |
 | 7 | `balls` | `answers` 가 가리킴 |
 | 8 | `answers` | `question_deliveries` · `balls` 가 있어야 함 |
 | 9 | 함수 `draw_daily_questions` · `draw_monthly_questions` · `submit_answer` | 테이블이 다 있어야 함 |
-| (보류) | `intimacy_logs` · `add_points_to_ghost` · `intimacy_stage` · `sync_ghost_stage` · `add_intimacy` | MVP 제외. 다시 쓸 때 [07](07-intimacy-logs.md) 참고 |
 
 ## 아직 정해지지 않은 것
 
@@ -253,4 +231,4 @@ answers (raw_value + level + keywords) ──1:1──▶ balls (today / event /
 | 말 거는 빈도 5단계 · 말풍선 시간 · 투명도 최소값의 실제 값 | 앱 · `settings` 기본값 |
 | 기기마다 다른 설정(자동 실행 · 단축키 · 숨김) | 컴퓨터를 여러 대 쓰게 되면 `device_settings` 추가 ([08 메모](08-settings.md)) |
 
-**Figma To be에 없어 제외된 것** (삭제하지 않고 문서에 취소선 · 보류로 남김): 친밀도(점수 · 단계 · `intimacy_logs`) · 쓰다듬기 · 친밀도별 말투 · "활동 중 시간" 집계 · 퇴사각 지수 숫자 · 0~100 점수 · `balls.score` · "장기 3개 중 1개 선택" · "단기 5개 중 3개 랜덤" · 하루 평균 점수 → 구슬 (해당 기획정리 항목 A-5 · A-9 · A-10 · B-10 은 보류)
+**Figma To be에 없어 제외된 것**: 쓰다듬기 · "활동 중 시간" 집계 · "장기 3개 중 1개 선택" · "단기 5개 중 3개 랜덤"
