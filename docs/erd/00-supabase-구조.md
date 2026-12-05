@@ -1,5 +1,6 @@
 # Supabase 구조 — ERD 를 위한 기초
 
+> 2026-12-05: Figma `IA_To be` 개정에 맞춰 예시 코드 · 요약의 용어만 갱신 (점수 → 5단계). Supabase 구조 자체는 그대로
 > ERD 를 만들 때 필요한 만큼만 정리함
 > **결론: 서버는 Supabase 를 씀.** 혜리 님이 설계하는 건 테이블 · RLS · DB 함수 · 인덱스
 
@@ -21,7 +22,7 @@
 | 앱 요청 받기 (API) | 직접 만든 서버 코드 | Supabase 가 테이블마다 **자동으로** 만들어 줌 |
 | 로그인 | 직접 구현 | Supabase Auth |
 | 권한 검사 | 서버 코드의 if 문 | RLS 규칙 |
-| 계산 · 규칙 (점수, 질문 뽑기) | 서버 코드 | **DB 함수 · 트리거** (복잡하면 Edge Functions) |
+| 계산 · 규칙 (5단계 결과, 질문 뽑기 · 재출제) | 서버 코드 | **DB 함수 · 트리거** (복잡하면 Edge Functions) |
 
 - 혜리 님이 만드는 것: **유령 앱** + **Supabase 안의 테이블 · 규칙 · 함수 · 인덱스** (= 이 ERD)
 - 서버 컴퓨터를 켜고 관리하는 일은 Supabase 가 함
@@ -30,7 +31,7 @@
 
 | 기능 | 하는 일 | 이 앱에서 |
 | --- | --- | --- |
-| **Database** | PostgreSQL 데이터베이스 (표 = 테이블) | 질문, 답변, 구슬, 유령 … 전부 |
+| **Database** | PostgreSQL 데이터베이스 (표 = 테이블) | 질문, 답변(5단계 · 키워드), 구슬, 유령, 설정 … 전부 |
 | **Auth** | 로그인 · 회원 관리 | 익명 로그인, 이메일 연결 |
 | **API** | 테이블을 만들면 읽고 쓰는 길이 자동으로 생김 | 앱 → `supabase-js` 로 호출 (→ [5](#5-앱에서-데이터-읽고-쓰기-api)) |
 | Storage | 파일 저장 | (지금은 안 씀) |
@@ -94,15 +95,15 @@ auth.users (Supabase 관리)
 ## 5. 앱에서 데이터 읽고 쓰기 (API)
 
 - **API 코드를 따로 만들지 않음.** 테이블을 만들면 Supabase 가 읽고 쓰는 길(API)을 자동으로 만들어 줌
-- 앱은 `supabase-js` 로 테이블에 바로 `insert` · `select` 함
+- 앱은 `supabase-js` 로 테이블을 `select` 하고, 규칙이 있는 쓰기(답변 · 구슬)는 `rpc` 로 DB 함수를 부름 (아래 그림은 일반 예시)
 
 ```
 유령 앱
-  └─ supabase.from('answers').insert(...)
+  └─ supabase.from('answers').select(...)   (쓰기는 rpc('submit_answer'))
         ↓ HTTPS + 로그인 토큰
 Supabase API (자동 생성)
         ↓ RLS 검사: user_id = auth.uid() 인가?
-public.answers 테이블에 저장
+public.answers 테이블에서 읽기
 ```
 
 ### 키 두 종류
@@ -121,17 +122,15 @@ const supabase = createClient('https://xxxx.supabase.co', 'anon 키')
 // 로그인 (익명) → 이후 요청에 토큰이 자동으로 붙음
 await supabase.auth.signInAnonymously()
 
-// 저장 — user_id 는 DB 기본값(auth.uid())이 채움
-await supabase.from('answers').insert({ question_id: 12, content: '오늘은 버틸 만했다' })
-
 // 읽기 — RLS 덕분에 내 것만 나옴
 const { data } = await supabase.from('answers').select('*').order('created_at', { ascending: false })
 
-// 규칙이 있는 일 — DB 함수 호출
-const { data: q } = await supabase.rpc('pick_today_question')
+// 규칙이 있는 일 — DB 함수 호출 (앱이 answers · balls 에 직접 insert 하지 않음)
+const { data: q } = await supabase.rpc('draw_daily_questions')   // 오늘의 질문 (+ 단기지표 날이면 단기지표)
+await supabase.rpc('submit_answer', { delivery_id: '…', raw_value: '😐' })   // 답 저장 + 5단계 + 구슬 생성
 ```
 
-- **점수 · 구슬 지급 · 질문 뽑기는 앱에서 계산하지 않음.** 앱이 계산해서 보내면 사용자가 조작할 수 있음 → DB 함수 안에서 계산
+- **5단계 결과 · 구슬 생성 · 질문 뽑기(순서 · 재출제)는 앱에서 마음대로 정하지 않음.** 앱이 보내면 사용자가 조작할 수 있음 → DB 함수가 검증 · 계산 (한줄평 · 게임의 5단계 변환은 앱이 보내되 함수가 범위를 검사)
 
 ### DB 쪽에서 해둘 것
 
@@ -175,7 +174,7 @@ create policy "내 답변만" on answers
 | 복합 | 여러 칸으로 같이 조회 | `(user_id, created_at desc)` |
 | 부분 | 일부 줄만 자주 조회 | `where deleted_at is null` |
 | 표현식 | 계산된 값으로 조회 | `lower(email)` |
-| GIN | JSONB · 배열 · 전문 검색 | 태그 배열 |
+| GIN | JSONB · 배열 · 전문 검색 | 한줄평 키워드 배열 (`answers.keywords`, 느려지면 추가) |
 | pg_trgm | `LIKE '%단어%'` 검색 | 답변 내용 검색 |
 | pgvector | AI 임베딩 유사도 검색 | 비슷한 답변 찾기 |
 
@@ -272,7 +271,7 @@ Supabase: 유령 앱 → Supabase (API + 로그인 + RLS 포함) → DB
 | 자동 백업 | 없음 | 매일, 7일 보관 |
 | 프로젝트 수 | 2개 | 추가 시 $10~ |
 
-- 이 앱은 하루 답변 최대 3줄 → 사용자 1명이 1년에 대략 0.3 MB (추정). 무료 500 MB 로도 천 명 정도 1년 가능
+- 이 앱은 하루 답변 최대 3줄 (오늘의 질문 1 + 단기지표 + 장기지표, 2026-12-05 Figma 개정 기준) → 사용자 1명이 1년에 대략 0.3 MB (추정). 무료 500 MB 로도 천 명 정도 1년 가능
 - **개발 중 → Free**, **배포할 때 → Pro 고려** (Supabase 가 유일한 원본이라 백업이 중요)
 
 ## 정리
@@ -284,7 +283,7 @@ Supabase: 유령 앱 → Supabase (API + 로그인 + RLS 포함) → DB
 | 사용자 | public.users 없음. 모든 `user_id` 는 `auth.users` 의 id 를 가리킴 |
 | 익명 → 연결 | id 가 그대로라 기록이 이어짐 |
 | API | 자동 생성. 앱은 `supabase-js` 로 insert · select · rpc. anon 키만 앱에, service_role 키는 절대 X |
-| 계산 | 점수 · 구슬 · 질문 뽑기는 DB 함수에서 (앱에서 계산 X) |
+| 계산 | 5단계 결과 검증 · 구슬 · 질문 뽑기 · 재출제는 DB 함수에서 (앱에서 마음대로 X) |
 | RLS | `user_id = (select auth.uid())` 인 줄만 보임. 모든 테이블에 켬 |
 | 인덱스 | PostgreSQL 이라 다 가능. 기본은 `(user_id, created_at)` |
 | 장애 | 저장만 잠깐 안 됨. 안내 + 재시도, 백업(Pro + pg_dump) |

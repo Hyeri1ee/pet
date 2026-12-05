@@ -1,5 +1,12 @@
 # 7. intimacy_logs — 친밀도가 언제 왜 올랐나
 
+> ## ⏸ Figma To be에 없음 → 보류(MVP 제외) (2026-12-05)
+> - Figma `IA_To be` 에 **친밀도(점수 · 단계 · `intimacy_logs`), 쓰다듬기, 친밀도에 따른 말투 단계, "활동 중 시간(presence)" 집계가 없음**
+> - 그래서 이 테이블 · `add_intimacy()` · `add_points_to_ghost` 트리거 · `ghosts.intimacy_score` / `stage` 는 **MVP 에서 만들지 않음** (활성 ERD · 흐름에서 뺌). 아래 설계는 **삭제하지 않고 보류 상태로 보존**
+> - `submit_answer()` 는 이제 친밀도 요인 `answer` 를 쌓지 **않음**. 쓰다듬기 · 켜 두기 호출도 앱에서 안 함
+> - 다시 쓰게 되면: 이 문서의 SQL 을 적용 → `ghosts.intimacy_score` / `stage` 와 `intimacy_stage` · `sync_ghost_stage` ([06 보류 블록](06-ghosts.md)) 를 되살리고 `submit_answer` 에 `add_intimacy` 호출을 다시 넣음
+> - 아래 본문의 `answers` 예시(`score` 등) · "답할 때마다" 설명은 **개정 전 내용**이며 [answers](04-answers.md) 는 이제 `level` · `keywords` 를 씀 (보류라 고치지 않고 둠)
+
 > 기획 근거: [기획정리.md](../기획정리.md) 8. 친밀도 (요인 3가지 · 줄어들지 않음. 하루 상한은 두지 않기로 함)
 > 앞 단계: [ghosts](06-ghosts.md) / 다음 단계: settings(8번)
 > 미정 사항: [A-5 친밀도 점수 규칙](../기획정리_추가정리필요요소.md) · [B-10 쓰다듬기 정의](../기획정리_추가정리필요요소.md)
