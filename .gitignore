@@ -15,3 +15,9 @@ release/
 # Editor
 .vscode/
 .idea/
+
+#회의
+docs/회의/
+
+#기타
+skills-lock.json
