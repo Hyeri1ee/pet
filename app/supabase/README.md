@@ -24,7 +24,7 @@ supabase login && supabase link --project-ref <프로젝트 ref>
 supabase secrets set GEMINI_API_KEY=<구글 AI Studio 키>
 supabase functions deploy extract-keywords
 ```
-- 모델은 기본 `gemini-2.5-flash`. 바꾸려면 `supabase secrets set GEMINI_MODEL=<모델 id>` (제공 중인 모델인지 확인).
+- 모델은 `gemini-flash-lite-latest` → `gemini-flash-latest` → … 순서로 시도(404·400이면 다음 후보, 429·503은 재시도, 요청당 6초 제한). 고정하려면 `supabase secrets set GEMINI_MODEL=<모델 id>`.
 - 호출이 실패하면 유령이 "잠깐 문제가 생겼어" 라고 말하고 같은 입력으로 다시 보낼 수 있게 한다.
 
 ## 서버에 두지 않는 것
