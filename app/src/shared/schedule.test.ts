@@ -1,0 +1,101 @@
+import { describe, it, expect } from 'vitest'
+import { computeDue, applyAnswer, applyMissed, todayStr, defaultSettings, defaultGhost } from './schedule'
+import type { AppState, AnswerRecord } from './types'
+import { TODAY_EMOJI_Q, TODAY_ONELINE_Q } from './questions'
+
+const st = (p: Partial<AppState> = {}): AppState => ({ settings: defaultSettings(), ghost: defaultGhost(), records: [], ...p })
+// 2026-06: 1=월 2=화 3=수 4=목 5=금 6=토 8=월 30=화
+const d = (day: number, h = 17, m = 0, mon = 5) => new Date(2026, mon, day, h, m)
+const rec = (date: string, kind: AnswerRecord['kind']): AnswerRecord => ({ id: date + kind, date, kind, question: 'q', answer: 'a', keywords: [], level: 3, createdAt: 0 })
+
+describe('todayStr', () => { it('local', () => expect(todayStr(d(3))).toBe('2026-06-03')) })
+
+describe('today', () => {
+  it('only on work days after askTime', () => {
+    expect(computeDue(st(), d(2, 15, 59)).today?.due).toBe(false)
+    expect(computeDue(st(), d(2, 16, 0)).today?.due).toBe(true)
+    expect(computeDue(st(), d(6)).today?.due).toBe(false) // 토
+  })
+  it('alternates format', () => {
+    expect(computeDue(st(), d(2)).today?.format).toBe('emoji')
+    expect(computeDue(st(), d(2)).today?.question).toBe(TODAY_EMOJI_Q)
+    const g = applyAnswer(defaultGhost(), { kind: 'today', question: TODAY_EMOJI_Q, answer: '3', keywords: [], level: 3 }, d(2))
+    const s = st({ ghost: g })
+    expect(computeDue(s, d(3)).today?.format).toBe('oneline')
+    expect(computeDue(s, d(3)).today?.question).toBe(TODAY_ONELINE_Q)
+    const g2 = applyAnswer(g, { kind: 'today', question: TODAY_ONELINE_Q, answer: 'x', keywords: [], level: 3 }, d(3))
+    expect(computeDue(st({ ghost: g2 }), d(4)).today?.format).toBe('emoji')
+  })
+  it('not due after answering today', () => {
+    const g = applyAnswer(defaultGhost(), { kind: 'today', question: TODAY_EMOJI_Q, answer: '3', keywords: [], level: 3 }, d(2))
+    expect(computeDue(st({ ghost: g }), d(2, 20)).today?.due).toBe(false)
+  })
+})
+
+describe('short (수요일)', () => {
+  it('Wednesday only', () => {
+    expect(computeDue(st(), d(2)).short?.due).toBe(false)
+    expect(computeDue(st(), d(3)).short?.due).toBe(true)
+    expect(computeDue(st(), d(4)).short?.due).toBe(false)
+  })
+  it('Wednesday off -> Thursday', () => {
+    const s = st({ settings: { ...defaultSettings(), workDays: [1, 2, 4, 5] } })
+    expect(computeDue(s, d(3)).short?.due).toBe(false)
+    expect(computeDue(s, d(4)).short?.due).toBe(true)
+  })
+  it('already done this week', () => {
+    expect(computeDue(st({ records: [rec('2026-06-03', 'short')] }), d(3)).short?.due).toBe(false)
+  })
+  it('answer advances index', () => {
+    const g = applyAnswer(defaultGhost(), { kind: 'short', question: 'q', answer: 'a', keywords: [], level: 3, index: 0 }, d(3))
+    expect(g.short.nextIndex).toBe(1)
+    expect(computeDue(st({ ghost: g }), d(10)).short).toMatchObject({ due: true, index: 1, isRetry: false })
+  })
+  it('missed -> retry next week once', () => {
+    const s = st()
+    const due = computeDue(s, d(3))
+    const g = applyMissed(s.ghost, due, d(3))
+    expect(g.short).toMatchObject({ retryIndex: 0, retryDone: false, nextIndex: 1 })
+    const next = computeDue(st({ ghost: g }), d(10))
+    expect(next.short).toMatchObject({ due: true, index: 0, isRetry: true })
+    // missed retry -> give up
+    const g2 = applyMissed(g, next, d(10))
+    expect(g2.short.retryDone).toBe(true)
+    expect(computeDue(st({ ghost: g2 }), d(17)).short).toMatchObject({ due: true, index: 1, isRetry: false })
+    // answered retry -> cleared, nextIndex untouched
+    const g3 = applyAnswer(g, { kind: 'short', question: 'q', answer: 'a', keywords: [], level: 3, index: 0, isRetry: true }, d(10))
+    expect(g3.short).toMatchObject({ retryIndex: null, nextIndex: 1 })
+  })
+})
+
+describe('long (월 마지막 근무일)', () => {
+  it('last work day: Tue 6/30', () => {
+    expect(computeDue(st(), d(29)).long?.due).toBe(false)
+    expect(computeDue(st(), d(30)).long?.due).toBe(true)
+  })
+  it('Dec 2026 ends Thu 31, Nov ends Mon 30', () => {
+    expect(computeDue(st(), d(31, 17, 0, 11)).long?.due).toBe(true)
+    expect(computeDue(st(), d(30, 17, 0, 10)).long?.due).toBe(true)
+    expect(computeDue(st(), d(27, 17, 0, 10)).long?.due).toBe(false) // 금 11/27
+  })
+  it('month ends on weekend -> Friday', () => {
+    expect(computeDue(st(), d(31, 17, 0, 6)).long?.due).toBe(true) // 7/31 금
+    const s = st({ settings: { ...defaultSettings(), workDays: [1, 2, 3] } })
+    expect(computeDue(s, d(29, 17, 0, 5)).long?.due).toBe(false)
+  })
+  it('same day as short -> both due', () => {
+    // 2026-12-31 목: 근무 수~목이면 수요일 아님 -> 단기는 수요일(30) ... 월말이 수요일인 2027-03-31(수)
+    const p = computeDue(st(), new Date(2027, 2, 31, 17))
+    expect(p.short?.due).toBe(true)
+    expect(p.long?.due).toBe(true)
+  })
+  it('missed -> retry next month', () => {
+    const s = st()
+    const g = applyMissed(s.ghost, computeDue(s, d(30)), d(30))
+    expect(g.long).toMatchObject({ retryIndex: 0, retryDone: false, nextIndex: 1 })
+    expect(computeDue(st({ ghost: g }), d(31, 17, 0, 6)).long).toMatchObject({ due: true, index: 0, isRetry: true })
+  })
+  it('already answered today', () => {
+    expect(computeDue(st({ records: [rec('2026-06-30', 'long')] }), d(30)).long?.due).toBe(false)
+  })
+})

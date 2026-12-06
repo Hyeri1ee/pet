@@ -1,0 +1,35 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { Api } from '../shared/types'
+
+const sub = <T extends unknown[]>(ch: string, cb: (...a: T) => void): (() => void) => {
+  const l = (_e: unknown, ...a: unknown[]): void => cb(...(a as T))
+  ipcRenderer.on(ch, l)
+  return () => ipcRenderer.removeListener(ch, l)
+}
+
+const api: Api = {
+  getState: () => ipcRenderer.invoke('getState'),
+  onState: (cb) => sub('state', cb),
+  getDue: () => ipcRenderer.invoke('getDue'),
+  submitAnswer: (p) => ipcRenderer.invoke('submitAnswer', p),
+  extractKeywords: (t) => ipcRenderer.invoke('extractKeywords', t),
+  updateSettings: (p) => ipcRenderer.invoke('updateSettings', p),
+  setName: (n) => ipcRenderer.invoke('setName', n),
+  markFirstRunSeen: () => ipcRenderer.invoke('markFirstRunSeen'),
+  openShelf: () => ipcRenderer.send('openShelf'),
+  openSettings: () => ipcRenderer.send('openSettings'),
+  openName: () => ipcRenderer.send('openName'),
+  closeSelf: () => ipcRenderer.send('closeSelf'),
+  quit: () => ipcRenderer.send('quit'),
+  hideGhost: (ms) => ipcRenderer.send('hideGhost', ms),
+  showGhost: () => ipcRenderer.send('showGhost'),
+  showContextMenu: () => ipcRenderer.send('showContextMenu'),
+  getBounds: () => ipcRenderer.invoke('getBounds'),
+  moveWindow: (x, y) => ipcRenderer.send('moveWindow', x, y),
+  setIgnoreMouse: (i) => ipcRenderer.send('setIgnoreMouse', i),
+  savePosition: (x, y) => ipcRenderer.send('savePosition', x, y),
+  onIdle: (cb) => sub('idle', cb),
+  onAskTime: (cb) => sub('ask-time', cb),
+  onCommand: (cb) => sub('command', cb)
+}
+contextBridge.exposeInMainWorld('api', api)

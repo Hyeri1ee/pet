@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { VisualMood } from './Ghost'
+
+interface Opts {
+  walk: boolean
+  gravity: boolean
+  busy: boolean // 질문/구슬 연출 중이면 걷지 않음
+  sleeping: boolean
+  onClickPart: (part: 'head' | 'body') => void
+  onPet: () => void
+}
+
+type Bounds = Awaited<ReturnType<Window['api']['getBounds']>>
+
+/** 걷기·드래그·클릭·쓰다듬기. 창 이동은 api.moveWindow */
+export function useGhostBehavior(o: Opts) {
+  const opts = useRef(o)
+  opts.current = o
+  const [walking, setWalking] = useState(false)
+  const [facing, setFacing] = useState<1 | -1>(1)
+  const [forced, setForced] = useState<VisualMood | null>(null)
+  const forcedTimer = useRef<number | undefined>(undefined)
+  const bounds = useRef<Bounds | null>(null)
+  const drag = useRef<{ sx: number; sy: number; wx: number; wy: number; moved: boolean } | null>(null)
+  const pet = useRef<{ lastX: number; dir: number; times: number[]; lastFire: number }>({ lastX: 0, dir: 0, times: [], lastFire: 0 })
+
+  const flash = useCallback((m: VisualMood, ms: number) => {
+    window.clearTimeout(forcedTimer.current)
+    setForced(m)
+    forcedTimer.current = window.setTimeout(() => setForced(null), ms)
+  }, [])
+
+  // 걷기 루프
+  useEffect(() => {
+    let target: number | null = null
+    let pauseUntil = Date.now() + 3000
+    let isWalking = false
+    let alive = true
+    const setW = (w: boolean): void => {
+      if (w !== isWalking) { isWalking = w; setWalking(w) }
+    }
+    const tick = async (): Promise<void> => {
+      const { walk, busy, sleeping } = opts.current
+      if (!bounds.current) bounds.current = await window.api.getBounds()
+      if (!alive || drag.current) return
+      const b = bounds.current
+      if (!walk || busy || sleeping) { setW(false); target = null; return }
+      const now = Date.now()
+      if (target === null) {
+        setW(false)
+        if (now < pauseUntil) return
+        const min = b.work.x - 160
+        const max = b.work.x + b.work.w - b.w + 160
+        target = min + Math.random() * Math.max(0, max - min)
+      }
+      const dx = target - b.x
+      if (Math.abs(dx) <= 2) { target = null; pauseUntil = now + 4000 + Math.random() * 9000; setW(false); return }
+      setW(true)
+      setFacing(dx > 0 ? 1 : -1)
+      b.x += Math.sign(dx) * Math.min(2, Math.abs(dx))
+      window.api.moveWindow(Math.round(b.x), b.y)
+    }
+    const id = window.setInterval(() => { void tick() }, 40)
+    return () => { alive = false; window.clearInterval(id) }
+  }, [])
+
+  const onPointerDown = useCallback(async (e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    drag.current = { sx: e.screenX, sy: e.screenY, wx: 0, wy: 0, moved: false }
+    const b = await window.api.getBounds()
+    bounds.current = b
+    if (drag.current) { drag.current.wx = b.x; drag.current.wy = b.y }
+  }, [])
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    const d = drag.current
+    if (d) {
+      const dx = e.screenX - d.sx, dy = e.screenY - d.sy
+      if (!d.moved && Math.hypot(dx, dy) > 5) d.moved = true
+      if (d.moved && bounds.current) {
+        bounds.current.x = d.wx + dx
+        bounds.current.y = d.wy + dy
+        window.api.moveWindow(Math.round(bounds.current.x), Math.round(bounds.current.y))
+      }
+      return
+    }
+    // 좌우 쓰다듬기
+    const p = pet.current
+    const mx = e.clientX - p.lastX
+    p.lastX = e.clientX
+    if (Math.abs(mx) < 4) return
+    const dir = Math.sign(mx)
+    const now = Date.now()
+    if (p.dir !== 0 && dir !== p.dir) {
+      p.times = p.times.filter((t) => now - t < 1200)
+      p.times.push(now)
+      if (p.times.length >= 4 && now - p.lastFire > 4000) {
+        p.lastFire = now
+        p.times = []
+        flash('happy', 2500)
+        opts.current.onPet()
+      }
+    }
+    p.dir = dir
+  }, [flash])
+
+  const onPointerUp = useCallback((e: React.PointerEvent) => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    const el = e.currentTarget as HTMLElement
+    if (d.moved && bounds.current) {
+      const b = bounds.current
+      let y = b.y
+      if (opts.current.gravity) y = b.work.y + b.work.h - b.h
+      b.y = y
+      window.api.moveWindow(Math.round(b.x), Math.round(y))
+      window.api.savePosition(Math.round(b.x), Math.round(y))
+    } else {
+      const r = el.getBoundingClientRect()
+      const part = e.clientY - r.top < r.height * 0.45 ? 'head' : 'body'
+      flash('surprised', 900)
+      opts.current.onClickPart(part)
+    }
+  }, [flash])
+
+  const handlers = {
+    onPointerDown: (e: React.PointerEvent) => { void onPointerDown(e) },
+    onPointerMove,
+    onPointerUp,
+    onDoubleClick: () => window.api.openShelf(),
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); window.api.showContextMenu() }
+  }
+  const base: VisualMood = o.sleeping ? 'sleep' : walking ? 'walk' : 'idle'
+  const mood: VisualMood = forced && !o.sleeping ? forced : base
+  return { mood, facing, handlers, flash }
+}

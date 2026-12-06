@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { emojiToLevel, EMOJIS } from '../../shared/level'
+import { TODAY_EMOJI_Q, TODAY_ONELINE_Q } from '../../shared/questions'
+import { LEVEL_COLORS, LEVEL_LABELS, type DuePlan, type Level } from '../../shared/types'
+import { Bubble } from './Bubble'
+import { OrbInsert } from './OrbInsert'
+
+type Phase =
+  | { t: 'none' }
+  | { t: 'ask' }
+  | { t: 'making' } // "구슬을 만들고 있어!"
+  | { t: 'result'; text: string }
+  | { t: 'orb' }
+  | { t: 'notready' }
+
+interface Props {
+  onBusy: (b: boolean) => void
+  setOffset: (x: number) => void
+  setHeld: (c: string | null) => void
+  askSignal: number // onAskTime 마다 증가
+}
+
+const dayKey = (): string => new Date().toDateString()
+
+export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): JSX.Element | null {
+  const [due, setDue] = useState<DuePlan | null>(null)
+  const [phase, setPhase] = useState<Phase>({ t: 'none' })
+  const [text, setText] = useState('')
+  const answer = useRef<{ answer: string; keywords: string[]; level: Level } | null>(null)
+  const today = useRef(dayKey())
+  const timers = useRef<number[]>([])
+  const later = (fn: () => void, ms: number): void => { timers.current.push(window.setTimeout(fn, ms)) }
+
+  const refresh = useCallback(() => { void window.api.getDue().then(setDue) }, [])
+  useEffect(refresh, [refresh, askSignal])
+  useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
+
+  // 자정이 지나면 아이콘 제거
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (dayKey() !== today.current) {
+        today.current = dayKey()
+        setDue(null)
+        setPhase((p) => (p.t === 'orb' || p.t === 'making' ? p : { t: 'none' }))
+        refresh()
+      }
+    }, 30_000)
+    return () => window.clearInterval(id)
+  }, [refresh])
+
+  useEffect(() => { onBusy(phase.t !== 'none') }, [phase.t, onBusy])
+
+  const todayDue = due?.today?.due ? due.today : null
+  const eventDue = !!(due?.short?.due || due?.long?.due)
+  const format = todayDue?.format ?? 'emoji'
+  const question = todayDue?.question || (format === 'emoji' ? TODAY_EMOJI_Q : TODAY_ONELINE_Q)
+
+  const startMaking = (ans: string, keywords: string[], level: Level): void => {
+    answer.current = { answer: ans, keywords, level }
+    setPhase({ t: 'orb' })
+  }
+
+  const pickEmoji = (n: number): void => {
+    startMaking(String(n), [], emojiToLevel(n))
+  }
+
+  const sendOneLine = async (): Promise<void> => {
+    const v = text.trim()
+    if (!v) return
+    setPhase({ t: 'making' })
+    let r: { keywords: string[]; level: Level }
+    try { r = await window.api.extractKeywords(v) } catch { r = { keywords: [], level: 3 } }
+    const kw = r.keywords.length ? `${r.keywords.join(', ')}…\n` : ''
+    setPhase({ t: 'result', text: `${kw}오늘의 구슬은 '${LEVEL_LABELS[r.level]}'이구나` })
+    answer.current = { answer: v, keywords: r.keywords, level: r.level }
+    later(() => setPhase({ t: 'orb' }), 2600)
+  }
+
+  const finish = (): void => {
+    const a = answer.current
+    answer.current = null
+    setText('')
+    setPhase({ t: 'none' })
+    if (a) {
+      void window.api.submitAnswer({ kind: 'today', question, answer: a.answer, keywords: a.keywords, level: a.level }).finally(refresh)
+    }
+  }
+
+  const clickLetter = (): void => {
+    if (todayDue) setPhase({ t: 'ask' })
+    else {
+      setPhase({ t: 'notready' })
+      later(() => setPhase((p) => (p.t === 'notready' ? { t: 'none' } : p)), 3500)
+    }
+  }
+
+  const showIcon = phase.t === 'none' && (todayDue || eventDue)
+
+  return (
+    <>
+      {showIcon && (
+        <div className="letter" data-hit onClick={clickLetter} title="질문이 도착했어요" role="button">✉️</div>
+      )}
+      {phase.t === 'ask' && (
+        <Bubble>
+          <div className="q">{question}</div>
+          {format === 'emoji' ? (
+            <div className="choices">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} className="choice" title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => pickEmoji(n)}>{n}</button>
+              ))}
+            </div>
+          ) : (
+            <div className="row">
+              <input
+                autoFocus maxLength={40} value={text} placeholder="예: 회의만 하다 끝난 날"
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void sendOneLine() }}
+              />
+              <button disabled={!text.trim()} onClick={() => void sendOneLine()}>보내기</button>
+            </div>
+          )}
+        </Bubble>
+      )}
+      {phase.t === 'making' && <Bubble>구슬을 만들고 있어!</Bubble>}
+      {phase.t === 'result' && <Bubble>{phase.text}</Bubble>}
+      {phase.t === 'notready' && <Bubble>단기·장기 지표 질문은 아직 준비 중이에요!</Bubble>}
+      {phase.t === 'orb' && answer.current && (
+        <OrbInsert color={LEVEL_COLORS[answer.current.level]} setOffset={setOffset} setHeld={setHeld} onDone={finish} />
+      )}
+    </>
+  )
+}
