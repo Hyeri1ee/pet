@@ -1,4 +1,4 @@
--- 퇴근유령 초기 스키마. docs/erd 기준(Figma IA_To be 2026-12-05).
+-- 퇴근 유령 초기 스키마. docs/erd 기준(Figma IA_To be 2026-12-05).
 -- Supabase 대시보드 > SQL Editor 에 통째로 붙여 넣어 한 번 실행. (재실행 안전하지 않음: 새 프로젝트용)
 -- 전제: Authentication > Providers > Anonymous sign-ins 켜기
 
