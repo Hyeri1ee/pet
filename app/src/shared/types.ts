@@ -1,0 +1,128 @@
+// ===== 공유 계약 (모든 모듈이 이 파일을 기준으로 함. 수정 시 오케스트레이터에게 보고) =====
+
+/** 5단계 결과. 1 아주 나쁨 … 5 아주 좋음 */
+export type Level = 1 | 2 | 3 | 4 | 5
+/** 오늘의 질문 / 단기지표(주 1회 수요일) / 장기지표(월 1회 마지막 근무 요일) */
+export type QuestionKind = 'today' | 'short' | 'long'
+/** today 질문의 형식: 이모지 날 / 한줄평 날 (번갈아) */
+export type TodayFormat = 'emoji' | 'oneline'
+
+export interface AnswerRecord {
+  id: string
+  date: string // YYYY-MM-DD (로컬)
+  kind: QuestionKind
+  question: string
+  answer: string // 이모지 번호 문자열 또는 한줄평 원문 또는 게임 답변
+  keywords: string[] // 한줄평 날만, 그 외 []
+  level: Level
+  createdAt: number
+}
+
+export interface Settings {
+  askTime: string // 'HH:mm', 기본 '16:00'
+  workDays: number[] // 0=일 … 6=토, 기본 [1,2,3,4,5]
+  size: 'small' | 'normal' | 'large'
+  opacity: number // 0.3~1
+  walk: boolean // 걸어다니기
+  gravity: boolean // 중력(작업표시줄 위에 앉음)
+  talk: boolean
+  talkFrequency: 1 | 2 | 3 | 4 | 5 // 1 드묾 … 5 잦음
+  bubbleSeconds: number // 말풍선 유지 시간
+  language: 'ko' | 'en'
+  autoLaunch: boolean
+  hideShortcut: string // 기본 'CommandOrControl+Alt+G'
+}
+
+/** 이벤트(단기/장기) 진행 상태 — 재출제 추적 */
+export interface EventState {
+  nextIndex: number // 다음에 낼 질문 번호(0부터, 순환)
+  lastShownDate: string | null
+  retryIndex: number | null // 답 못한 질문: 다음 주기에 한 번만 더
+  retryDone: boolean
+}
+
+export interface GhostInfo {
+  name: string
+  hiddenUntil: number | null // epoch ms, null이면 보임. Infinity 대신 -1 = 다시 켤 때까지
+  position: { x: number; y: number } | null
+  today: { lastFormat: TodayFormat | null; lastDate: string | null }
+  short: EventState
+  long: EventState
+  seenFirstRun: boolean
+}
+
+export interface AppState {
+  settings: Settings
+  ghost: GhostInfo
+  records: AnswerRecord[]
+}
+
+/** 오늘 떠야 할 질문 */
+export interface DuePlan {
+  today: { due: boolean; format: TodayFormat; question: string; deliveryId?: string } | null
+  short: { due: boolean; index: number; question: string; isRetry: boolean; deliveryId?: string } | null
+  long: { due: boolean; index: number; question: string; isRetry: boolean; deliveryId?: string } | null
+}
+
+export interface SubmitPayload {
+  kind: QuestionKind
+  question: string
+  answer: string
+  keywords: string[]
+  level: Level
+  index?: number // short/long 질문 번호
+  isRetry?: boolean
+  deliveryId?: string // 서버 연동 시 질문 배달 id
+}
+
+export interface KeywordResult {
+  keywords: string[]
+  level: Level
+}
+
+export type GhostMood = 'idle' | 'walk' | 'sleep' | 'happy' | 'surprised' | 'eat'
+
+/** preload가 window.api 로 노출하는 전체 인터페이스 */
+export interface Api {
+  getState(): Promise<AppState>
+  onState(cb: (s: AppState) => void): () => void
+  getDue(): Promise<DuePlan>
+  submitAnswer(p: SubmitPayload): Promise<AnswerRecord>
+  extractKeywords(text: string): Promise<KeywordResult>
+  updateSettings(patch: Partial<Settings>): Promise<void>
+  setName(name: string): Promise<void>
+  markFirstRunSeen(): Promise<void>
+  // 창
+  openShelf(): void
+  openSettings(): void
+  openName(): void
+  closeSelf(): void
+  quit(): void
+  hideGhost(ms: number | null): void // null = 다시 켤 때까지
+  showGhost(): void
+  showContextMenu(): void
+  // 유령 창 제어
+  getBounds(): Promise<{ x: number; y: number; w: number; h: number; work: { x: number; y: number; w: number; h: number } }>
+  moveWindow(x: number, y: number): void
+  setIgnoreMouse(ignore: boolean): void // true면 클릭 통과(forward)
+  savePosition(x: number, y: number): void
+  // 시스템 이벤트 (main → renderer)
+  onIdle(cb: (idle: boolean) => void): () => void
+  onAskTime(cb: () => void): () => void // 질문 시각 도달/앱 시작 시 due 있으면
+  onCommand(cb: (cmd: 'speak-wake' | 'speak-return' | 'speak-bye') => void): () => void
+}
+
+declare global {
+  interface Window {
+    api: Api
+  }
+}
+
+export const LEVEL_COLORS: Record<Level, string> = {
+  5: '#2EB872', // 아주 좋음 초록
+  4: '#9BD53B', // 좋음 연두
+  3: '#F5D33A', // 보통 노랑
+  2: '#F59A3A', // 나쁨 주황
+  1: '#E5484D' // 아주 나쁨 빨강
+}
+export const LEVEL_LABELS: Record<Level, string> = { 5: '아주 좋음', 4: '좋음', 3: '보통', 2: '나쁨', 1: '아주 나쁨' }

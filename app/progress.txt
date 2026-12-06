@@ -1,0 +1,6 @@
+# progress (한 줄씩 추가)
+agent-D: D1~D4 완료 (선반/설정/이름 + shared-ui, tsc 0, 렌더러 3종 vite 빌드 확인)
+agent-B: B1~B4 완료 (main/store,windows,ipc,menu,tray,index + preload). main·preload 빌드/ tsc 통과
+agent-A: A1~A5 완료 (src/shared 7모듈 + 테스트 5파일, vitest 31개 통과)
+agent-C: C1~C5 유령 렌더러 구현 완료 (ghost.html, ghost/*), build·tsc 통과
+E1/E2 통합 검증 통과 (tsc 0, vitest 31, build ok, dev 12초 크래시 없음)

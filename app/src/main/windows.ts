@@ -1,0 +1,165 @@
+import { app, BrowserWindow, screen, shell } from 'electron'
+import { join } from 'path'
+import { getState, mutate } from './store'
+
+export const GHOST_W = 480
+export const GHOST_H = 420
+
+let ghostWin: BrowserWindow | null = null
+const subWins: Record<string, BrowserWindow | null> = {}
+
+function load(win: BrowserWindow, page: string): void {
+  if (process.env['ELECTRON_RENDERER_URL']) {
+    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${page}.html`)
+  } else {
+    win.loadFile(join(__dirname, `../renderer/${page}.html`))
+  }
+}
+
+const preload = (): string => join(__dirname, '../preload/index.js')
+
+export function getGhostWindow(): BrowserWindow | null {
+  return ghostWin && !ghostWin.isDestroyed() ? ghostWin : null
+}
+
+function clampToWork(x: number, y: number): { x: number; y: number } {
+  const d = screen.getDisplayNearestPoint({ x: x + GHOST_W / 2, y: y + GHOST_H / 2 })
+  const w = d.workArea
+  return {
+    x: Math.min(Math.max(x, w.x - GHOST_W / 2), w.x + w.width - GHOST_W / 2),
+    y: Math.min(Math.max(y, w.y), w.y + w.height - GHOST_H)
+  }
+}
+
+export function createGhostWindow(): BrowserWindow {
+  const wa = screen.getPrimaryDisplay().workArea
+  const saved = getState().ghost.position
+  const pos = saved
+    ? clampToWork(saved.x, saved.y)
+    : { x: wa.x + wa.width - GHOST_W - 40, y: wa.y + wa.height - GHOST_H }
+  const win = new BrowserWindow({
+    x: Math.round(pos.x),
+    y: Math.round(pos.y),
+    width: GHOST_W,
+    height: GHOST_H,
+    transparent: true,
+    frame: false,
+    resizable: false,
+    hasShadow: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    focusable: true,
+    webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false, sandbox: false }
+  })
+  win.setAlwaysOnTop(true, 'screen-saver')
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  win.once('ready-to-show', () => {
+    const h = getState().ghost.hiddenUntil
+    if (h === null || (h !== -1 && h <= Date.now())) win.showInactive()
+  })
+  win.on('closed', () => (ghostWin = null))
+  load(win, 'ghost')
+  ghostWin = win
+  return win
+}
+
+export function moveGhost(x: number, y: number): void {
+  const w = getGhostWindow()
+  if (!w) return
+  const p = clampToWork(x, y)
+  w.setPosition(Math.round(p.x), Math.round(p.y))
+}
+
+export function savePosition(x: number, y: number): void {
+  mutate((s) => {
+    s.ghost.position = { x, y }
+  }, false)
+}
+
+export function getBounds(): {
+  x: number
+  y: number
+  w: number
+  h: number
+  work: { x: number; y: number; w: number; h: number }
+} {
+  const w = getGhostWindow()
+  const b = w ? w.getBounds() : { x: 0, y: 0, width: GHOST_W, height: GHOST_H }
+  const d = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+  const wa = d.workArea
+  return { x: b.x, y: b.y, w: b.width, h: b.height, work: { x: wa.x, y: wa.y, w: wa.width, h: wa.height } }
+}
+
+/** 유령 옆(왼쪽, 공간 없으면 오른쪽)에 하단을 맞춰 배치. 유령 창이 없으면 null(기본 중앙) */
+function placeBesideGhost(w: number, h: number): { x: number; y: number } | null {
+  const g = getGhostWindow()
+  if (!g) return null
+  const b = g.getBounds()
+  const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea
+  const cx = b.x + b.width / 2
+  const half = 60 // 유령 몸통 반폭 + 여백
+  let x = cx - half - w
+  if (x < wa.x) x = cx + half
+  x = Math.min(Math.max(x, wa.x), wa.x + wa.width - w)
+  const y = Math.min(Math.max(b.y + b.height - h, wa.y), wa.y + wa.height - h)
+  return { x: Math.round(x), y: Math.round(y) }
+}
+
+function openSub(key: string, page: string, opts: { width: number; height: number; title: string }): void {
+  const ex = subWins[key]
+  if (ex && !ex.isDestroyed()) {
+    if (ex.isMinimized()) ex.restore()
+    ex.show()
+    ex.focus()
+    return
+  }
+  const at = placeBesideGhost(opts.width, opts.height)
+  const win = new BrowserWindow({
+    width: opts.width,
+    height: opts.height,
+    ...(at ?? {}),
+    title: opts.title,
+    show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    autoHideMenuBar: true,
+    alwaysOnTop: key === 'name',
+    webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false, sandbox: false }
+  })
+  win.setAlwaysOnTop(true, 'screen-saver', 1)
+  win.once('ready-to-show', () => win.show())
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.on('closed', () => (subWins[key] = null))
+  load(win, page)
+  subWins[key] = win
+}
+
+export const openShelf = (): void => openSub('shelf', 'shelf', { width: 640, height: 520, title: '퇴근유령 - 기록' })
+export const openSettings = (): void => openSub('settings', 'settings', { width: 480, height: 560, title: '퇴근유령 - 설정' })
+export const openName = (): void => openSub('name', 'name', { width: 360, height: 240, title: '이름 짓기' })
+
+export function showGhost(): void {
+  mutate((s) => {
+    s.ghost.hiddenUntil = null
+  })
+  getGhostWindow()?.showInactive()
+}
+
+export function hideGhost(ms: number | null): void {
+  mutate((s) => {
+    s.ghost.hiddenUntil = ms === null ? -1 : Date.now() + ms
+  })
+  getGhostWindow()?.hide()
+}
+
+export const isHidden = (): boolean => !getGhostWindow()?.isVisible()
+
+export function quitApp(): void {
+  app.quit()
+}

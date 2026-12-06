@@ -1,0 +1,172 @@
+import { app, BrowserWindow, ipcMain, powerMonitor, globalShortcut } from 'electron'
+import { randomUUID } from 'crypto'
+import type { Settings, SubmitPayload, AnswerRecord, AppState } from '../shared/types'
+import { computeDue, applyAnswer, applyMissed, todayStr } from '../shared/schedule'
+import { extractKeywords } from '../shared/keywords'
+import { getState, mutate, saveState, onChange } from './store'
+import {
+  getGhostWindow, getBounds, moveGhost, savePosition, openShelf, openSettings, openName,
+  hideGhost, showGhost, isHidden
+} from './windows'
+import { showContextMenu } from './menu'
+import { remoteEnabled, fetchDue, submitRemote, extractRemote, pushSettings, pushName } from './remote'
+import { EMOJIS } from '../shared/level'
+
+let quitting = false
+export function gracefulQuit(): void {
+  if (quitting) return
+  quitting = true
+  getGhostWindow()?.webContents.send('command', 'speak-bye')
+  setTimeout(() => app.quit(), 1500)
+}
+
+const sendGhost = (ch: string, ...a: unknown[]): void => getGhostWindow()?.webContents.send(ch, ...a)
+
+export function toggleHide(): void {
+  if (isHidden()) showGhost()
+  else hideGhost(null)
+}
+
+function applyLoginItem(s: AppState): void {
+  if (!app.isPackaged) return
+  app.setLoginItemSettings({ openAtLogin: s.settings.autoLaunch })
+}
+
+let registeredShortcut = ''
+function registerShortcut(): void {
+  const key = getState().settings.hideShortcut
+  if (key === registeredShortcut) return
+  if (registeredShortcut) globalShortcut.unregister(registeredShortcut)
+  registeredShortcut = ''
+  try {
+    if (key && globalShortcut.register(key, toggleHide)) registeredShortcut = key
+  } catch {
+    /* 잘못된 단축키 */
+  }
+}
+
+let lastAskCheck = ''
+let lastDate = todayStr(new Date())
+function tick(): void {
+  const now = new Date()
+  const today = todayStr(now)
+  // 자정 지나면 만료 처리
+  if (today !== lastDate) {
+    lastDate = today
+    if (!remoteEnabled) {
+      mutate((s) => {
+        s.ghost = applyMissed(s.ghost, computeDue(s, new Date(now.getTime() - 86400000)), now)
+      })
+    }
+  }
+  // hide 해제
+  const h = getState().ghost.hiddenUntil
+  if (h !== null && h !== -1 && h <= Date.now()) showGhost()
+  // askTime
+  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  const key = `${today} ${hm}`
+  if (hm === getState().settings.askTime && key !== lastAskCheck) {
+    lastAskCheck = key
+    sendGhost('ask-time')
+  }
+}
+
+export function setupIpc(): void {
+  const h = ipcMain.handle.bind(ipcMain)
+  h('getState', () => getState())
+  h('getDue', async () => {
+    if (!remoteEnabled) return computeDue(getState(), new Date())
+    try { return await fetchDue() } catch (e) { console.error('getDue failed', e); return { today: null, short: null, long: null } }
+  })
+  h('submitAnswer', async (_e, p: SubmitPayload): Promise<AnswerRecord> => {
+    if (remoteEnabled) {
+      // 이모지 답은 서버가 이모지에서 level 을 계산하므로 번호를 이모지로 바꿔 보낸다
+      const answer = p.keywords.length === 0 && /^[1-5]$/.test(p.answer) ? EMOJIS[Number(p.answer) - 1] : p.answer
+      return submitRemote({ ...p, answer })
+    }
+    const now = new Date()
+    const rec: AnswerRecord = {
+      id: randomUUID(), date: todayStr(now), kind: p.kind, question: p.question,
+      answer: p.answer, keywords: p.keywords, level: p.level, createdAt: now.getTime()
+    }
+    mutate((s) => {
+      s.records.push(rec)
+      s.ghost = applyAnswer(s.ghost, p, now)
+    })
+    return rec
+  })
+  h('extractKeywords', (_e, t: string) => (remoteEnabled ? extractRemote(t) : extractKeywords(t)))
+  h('updateSettings', (_e, patch: Partial<Settings>) => {
+    const s = mutate((st) => {
+      st.settings = { ...st.settings, ...patch }
+    })
+    applyLoginItem(s)
+    registerShortcut()
+    if (remoteEnabled) pushSettings(patch)
+  })
+  h('setName', (_e, name: string) => {
+    mutate((s) => {
+      s.ghost.name = String(name).trim().slice(0, 20)
+    })
+    if (remoteEnabled && String(name).trim()) pushName(String(name).trim().slice(0, 20))
+  })
+  h('markFirstRunSeen', () => {
+    mutate((s) => {
+      s.ghost.seenFirstRun = true
+    })
+  })
+  h('getBounds', () => getBounds())
+
+  const on = ipcMain.on.bind(ipcMain)
+  on('openShelf', () => openShelf())
+  on('openSettings', () => openSettings())
+  on('openName', () => openName())
+  on('closeSelf', (e) => {
+    const w = BrowserWindow.fromWebContents(e.sender)
+    if (w && w !== getGhostWindow()) w.close()
+  })
+  on('quit', () => gracefulQuit())
+  on('hideGhost', (_e, ms: number | null) => hideGhost(ms))
+  on('showGhost', () => showGhost())
+  on('showContextMenu', () => showContextMenu())
+  on('moveWindow', (_e, x: number, y: number) => moveGhost(x, y))
+  on('setIgnoreMouse', (_e, ignore: boolean) => {
+    getGhostWindow()?.setIgnoreMouseEvents(ignore, ignore ? { forward: true } : undefined)
+  })
+  on('savePosition', (_e, x: number, y: number) => savePosition(x, y))
+
+  registerShortcut()
+  applyLoginItem(getState())
+  onChange(() => registerShortcut())
+
+  // idle
+  let idle = false
+  setInterval(() => {
+    const now = powerMonitor.getSystemIdleTime() >= 300
+    if (now !== idle) {
+      idle = now
+      sendGhost('idle', idle)
+      if (!idle) sendGhost('command', 'speak-return')
+    }
+  }, 5000)
+  powerMonitor.on('unlock-screen', () => sendGhost('command', 'speak-return'))
+  setInterval(tick, 15000)
+  app.on('will-quit', () => globalShortcut.unregisterAll())
+}
+
+/** 렌더러 로드 후 호출: 앱 시작 시 due 있으면 알림 */
+export function notifyStartup(remoteReady: Promise<void> = Promise.resolve()): void {
+  const w = getGhostWindow()
+  if (!w) return
+  w.webContents.once('did-finish-load', () => {
+    setTimeout(async () => {
+      await remoteReady // 서버 로그인·동기화가 끝난 뒤(실패해도 진행)
+      let d
+      try { d = remoteEnabled ? await fetchDue() : computeDue(getState(), new Date()) } catch { d = null }
+      if (d && (d.today?.due || d.short?.due || d.long?.due)) w.webContents.send('ask-time')
+      w.webContents.send('command', 'speak-wake')
+    }, 800)
+  })
+}
+
+export { saveState }

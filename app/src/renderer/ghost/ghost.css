@@ -1,0 +1,58 @@
+:root { --ink: #111; font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; }
+* { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+body { background: transparent !important; }
+.stage { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 460px; height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
+.stage > * { pointer-events: auto; }
+.mover { position: relative; transition: transform 1.3s ease-in-out; display: flex; flex-direction: column; align-items: center; }
+.ghost-box { position: relative; cursor: grab; touch-action: none; }
+.ghost-box svg { display: block; overflow: visible; }
+.ghost-flip { transition: transform .15s; }
+.g-float { animation: float 2.6s ease-in-out infinite; }
+.mood-walk .g-float { animation: waddle .5s ease-in-out infinite; }
+.mood-sleep .g-float { animation: breathe 3.4s ease-in-out infinite; }
+.mood-surprised .g-float { animation: hop .35s ease-out 1; }
+.mood-happy .g-float { animation: wiggle .4s ease-in-out infinite; }
+.eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+.note { font-size: 12px; opacity: 0; animation: note 3.2s ease-in-out infinite; }
+.zzz { font-weight: 700; opacity: 0; animation: zzz 2.6s ease-in infinite; }
+.heart { opacity: 0; animation: heart 1.4s ease-out infinite; }
+@keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+@keyframes waddle { 0%,100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-5px) rotate(4deg) } }
+@keyframes breathe { 0%,100% { transform: scale(1,1) } 50% { transform: scale(1.02,.97) } }
+@keyframes hop { 0% { transform: translateY(0) } 40% { transform: translateY(-14px) } 100% { transform: translateY(0) } }
+@keyframes wiggle { 0%,100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }
+@keyframes blink { 0%,94%,100% { transform: scaleY(1) } 97% { transform: scaleY(.1) } }
+@keyframes note { 0% { opacity: 0; transform: translate(0,6px) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(-6px,-16px) } }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0,6px) } 40% { opacity: 1 } 100% { opacity: 0; transform: translate(8px,-18px) } }
+@keyframes heart { 0% { opacity: 0; transform: translateY(6px) scale(.6) } 30% { opacity: 1 } 100% { opacity: 0; transform: translateY(-22px) scale(1.1) } }
+
+.bubble { position: relative; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; max-width: 340px; min-width: 60px; text-align: center; font-size: 13px; line-height: 1.45; color: var(--ink); animation: pop .18s ease-out; white-space: pre-line; }
+.bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
+.bubble .q { font-weight: 700; margin-bottom: 8px; }
+.choices { display: flex; gap: 8px; justify-content: center; }
+.choice { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; padding: 0; }
+.choice:hover, .choice.on { background: var(--ink); color: #fff; }
+.row { display: flex; gap: 6px; }
+.row input { flex: 1; min-width: 180px; border: 1.5px solid var(--ink); border-radius: 6px; padding: 6px 8px; font-size: 12px; -webkit-user-select: text; user-select: text; outline: none; }
+.row button { background: var(--ink); color: #fff; border: 0; border-radius: 6px; padding: 0 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.row button:disabled { opacity: .4; cursor: default; }
+.letter { font-size: 26px; cursor: pointer; margin-bottom: 4px; animation: bounce 1s ease-in-out infinite; filter: drop-shadow(0 0 0 #000); }
+@keyframes bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-9px) } }
+@keyframes pop { from { transform: scale(.85); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+
+.jar { position: absolute; bottom: 0; left: calc(50% + 132px); animation: jarin .5s ease-out both; pointer-events: none; }
+.jar.out { animation: jarout .6s ease-in both; }
+@keyframes jarin { from { transform: scale(.2); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+@keyframes jarout { from { transform: scale(1); opacity: 1 } to { transform: scale(.1); opacity: 0 } }
+.orb-pop { animation: orbpop .5s ease-out both; }
+@keyframes orbpop { from { transform: scale(0) } 70% { transform: scale(1.2) } to { transform: scale(1) } }
+.held { position: absolute; right: -16px; bottom: 18px; }
+.flyorb { position: absolute; left: calc(50% + 120px); bottom: 38px; animation: drop .8s ease-in-out both; pointer-events: none; }
+@keyframes drop { 0% { transform: translate(0,0) scale(1) } 45% { transform: translate(26px,-34px) scale(1) } 100% { transform: translate(40px,40px) scale(.7) } }
+.sparkle { position: absolute; right: -8px; top: -4px; font-size: 14px; animation: sp 1s ease-in-out infinite; }
+@keyframes sp { 0%,100% { opacity: .2 } 50% { opacity: 1 } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .mover { transition: none; }
+}

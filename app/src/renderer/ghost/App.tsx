@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { AppState } from '../../shared/types'
+import { Bubble } from './Bubble'
+import { Ghost } from './Ghost'
+import { OrbSvg } from './OrbInsert'
+import { QuestionFlow } from './QuestionFlow'
+import { useGhostBehavior } from './useGhostBehavior'
+import { useTalk } from './useTalk'
+
+const SCALE = { small: 0.8, normal: 1, large: 1.3 }
+
+export function App(): JSX.Element {
+  const [state, setState] = useState<AppState | null>(null)
+  const [sleeping, setSleeping] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [offset, setOffset] = useState(0)
+  const [held, setHeld] = useState<string | null>(null)
+  const [askSignal, setAskSignal] = useState(0)
+  const settings = state?.settings ?? null
+  const name = state?.ghost.name ?? '유령'
+
+  useEffect(() => {
+    void window.api.getState().then(setState)
+    return window.api.onState(setState)
+  }, [])
+
+  const talk = useTalk(settings, name, busy || sleeping)
+  const { say, show } = talk
+
+  const beh = useGhostBehavior({
+    walk: settings?.walk ?? true,
+    gravity: settings?.gravity ?? true,
+    busy,
+    sleeping,
+    onClickPart: (part) => { if (!busy) { if (part === 'head') say('click', 2500); else say('click', 2500) } },
+    onPet: () => { if (!busy) say('pet', 2500) }
+  })
+  const { flash } = beh
+
+  // 시스템 이벤트
+  useEffect(() => window.api.onIdle((idle) => {
+    setSleeping(idle)
+    if (!idle) { flash('surprised', 800); say('wake', 3000) }
+  }), [flash, say])
+  useEffect(() => window.api.onAskTime(() => { setAskSignal((n) => n + 1); say('question', 3500) }), [say])
+  useEffect(() => window.api.onCommand((cmd) => {
+    if (cmd === 'speak-wake') say('morning', 4000)
+    else if (cmd === 'speak-return') say('return', 4000)
+    else if (cmd === 'speak-bye') { flash('happy', 1500); say('bye', 1500) }
+  }), [flash, say])
+
+  // 첫 실행 인사
+  const greeted = useRef(false)
+  useEffect(() => {
+    if (state && !greeted.current) {
+      greeted.current = true
+      if (!state.ghost.seenFirstRun) { say('firstRun', 6000); void window.api.markFirstRunSeen() }
+    }
+  }, [state, say])
+
+  // 유령·말풍선·질문 UI 영역에서만 마우스를 받는다
+  useEffect(() => {
+    let ignoring = true
+    window.api.setIgnoreMouse(true)
+    const move = (e: MouseEvent): void => {
+      const el = document.elementFromPoint(e.clientX, e.clientY)
+      const hit = !!el?.closest('[data-hit]')
+      if (hit === ignoring) { ignoring = !hit; window.api.setIgnoreMouse(ignoring) }
+    }
+    document.addEventListener('mousemove', move)
+    return () => document.removeEventListener('mousemove', move)
+  }, [])
+
+  const onBusy = useCallback((b: boolean) => setBusy(b), [])
+  const size = 100 * SCALE[settings?.size ?? 'normal']
+  const opacity = settings?.opacity ?? 1
+
+  return (
+    <div className="stage" style={{ opacity }}>
+      <QuestionFlow onBusy={onBusy} setOffset={setOffset} setHeld={setHeld} askSignal={askSignal} />
+      {talk.text && !busy && <Bubble>{talk.text}</Bubble>}
+      <div className="mover" style={{ transform: `translateX(${offset}px)` }}>
+        <div data-hit {...beh.handlers}>
+          <Ghost mood={beh.mood} size={size} facing={beh.facing}>
+            {held && (
+              <div className="held orb-pop"><OrbSvg color={held} size={24} /></div>
+            )}
+          </Ghost>
+        </div>
+      </div>
+    </div>
+  )
+}
