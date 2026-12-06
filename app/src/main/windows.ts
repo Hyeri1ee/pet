@@ -4,6 +4,14 @@ import { getState, mutate } from './store'
 
 export const GHOST_W = 480
 export const GHOST_H = 420
+// 유령 몸통 기준 제한: 창은 화면 밖으로 나가도 몸통은 화면 안 어디든 갈 수 있게 한다.
+// (실측: normal 기준 몸통 100x110, 창 안에서 가로 중앙, 바닥은 창 위 414px 지점)
+const SCALE = { small: 0.8, normal: 1, large: 1.3 }
+const BODY_BOTTOM = 414 // 창 위쪽 끝 ~ 몸통 바닥
+function body(): { halfW: number; topGap: number } {
+  const k = SCALE[getState().settings.size] ?? 1
+  return { halfW: 50 * k, topGap: BODY_BOTTOM - 110 * k }
+}
 
 let ghostWin: BrowserWindow | null = null
 const subWins: Record<string, BrowserWindow | null> = {}
@@ -25,9 +33,10 @@ export function getGhostWindow(): BrowserWindow | null {
 function clampToWork(x: number, y: number): { x: number; y: number } {
   const d = screen.getDisplayNearestPoint({ x: x + GHOST_W / 2, y: y + GHOST_H / 2 })
   const w = d.workArea
+  const { halfW, topGap } = body()
   return {
-    x: Math.min(Math.max(x, w.x - GHOST_W / 2), w.x + w.width - GHOST_W / 2),
-    y: Math.min(Math.max(y, w.y), w.y + w.height - GHOST_H)
+    x: Math.min(Math.max(x, w.x - (GHOST_W / 2 - halfW)), w.x + w.width - (GHOST_W / 2 + halfW)),
+    y: Math.min(Math.max(y, w.y - topGap), w.y + w.height - GHOST_H)
   }
 }
 
@@ -45,6 +54,7 @@ export function createGhostWindow(): BrowserWindow {
     transparent: true,
     frame: false,
     resizable: false,
+    enableLargerThanScreen: true, // macOS: 창이 화면 밖(메뉴바 위)으로 나가도록 허용
     hasShadow: false,
     skipTaskbar: true,
     alwaysOnTop: true,
@@ -140,8 +150,8 @@ function openSub(key: string, page: string, opts: { width: number; height: numbe
   subWins[key] = win
 }
 
-export const openShelf = (): void => openSub('shelf', 'shelf', { width: 640, height: 520, title: '퇴근유령 - 기록' })
-export const openSettings = (): void => openSub('settings', 'settings', { width: 480, height: 560, title: '퇴근유령 - 설정' })
+export const openShelf = (): void => openSub('shelf', 'shelf', { width: 640, height: 520, title: '퇴근 유령 - 기록' })
+export const openSettings = (): void => openSub('settings', 'settings', { width: 480, height: 560, title: '퇴근 유령 - 설정' })
 export const openName = (): void => openSub('name', 'name', { width: 360, height: 240, title: '이름 짓기' })
 
 export function showGhost(): void {

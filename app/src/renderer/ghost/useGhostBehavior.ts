@@ -49,8 +49,8 @@ export function useGhostBehavior(o: Opts) {
       if (target === null) {
         setW(false)
         if (now < pauseUntil) return
-        const min = b.work.x - 160
-        const max = b.work.x + b.work.w - b.w + 160
+        const min = b.work.x - (b.w / 2 - 50)
+        const max = b.work.x + b.work.w - (b.w / 2 + 50)
         target = min + Math.random() * Math.max(0, max - min)
       }
       const dx = target - b.x
@@ -113,7 +113,9 @@ export function useGhostBehavior(o: Opts) {
     if (d.moved && bounds.current) {
       const b = bounds.current
       let y = b.y
-      if (opts.current.gravity) y = b.work.y + b.work.h - b.h
+      // 중력: 바닥 근처에 놓았을 때만 바닥에 앉힘. 높이 놓으면 그 자리에 둠
+      const ground = b.work.y + b.work.h - b.h
+      if (opts.current.gravity && y > ground - 80) y = ground
       b.y = y
       window.api.moveWindow(Math.round(b.x), Math.round(y))
       window.api.savePosition(Math.round(b.x), Math.round(y))

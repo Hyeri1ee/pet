@@ -11,7 +11,7 @@ const ICON =
 export function setupTray(): void {
   const img = nativeImage.createFromBuffer(Buffer.from(ICON, 'base64'))
   tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img)
-  tray.setToolTip('퇴근유령')
+  tray.setToolTip('퇴근 유령')
   const refresh = (): void => {
     tray?.setContextMenu(
       Menu.buildFromTemplate([

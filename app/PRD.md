@@ -1,4 +1,4 @@
-# 퇴근유령 데스크탑 앱 PRD (Ralph 방식)
+# 퇴근 유령 데스크탑 앱 PRD (Ralph 방식)
 
 기준: Figma IA `IA_To be` + 와이어프레임. **제외: 파일 먹기, 게임 답변(단기/장기지표의 게임 UI)** — 단기·장기 이벤트 *스케줄/구슬/기록*은 만들되 답변 UI는 일반 5지선다 질문 카드로 대체하지 않고 "준비 중" 자리만 둔다.
 공유 계약: `src/shared/types.ts` (수정 금지). 스택: Electron + electron-vite + React + TS. 저장은 JSON 파일(Supabase는 후속).
