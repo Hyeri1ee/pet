@@ -12,6 +12,7 @@ type Phase =
   | { t: 'result'; text: string }
   | { t: 'orb' }
   | { t: 'notready' }
+  | { t: 'fail' } // 키워드 추출 실패 → 안내 후 다시 입력
 
 interface Props {
   onBusy: (b: boolean) => void
@@ -69,7 +70,13 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
     if (!v) return
     setPhase({ t: 'making' })
     let r: { keywords: string[]; level: Level }
-    try { r = await window.api.extractKeywords(v) } catch { r = { keywords: [], level: 3 } }
+    try {
+      r = await window.api.extractKeywords(v)
+    } catch {
+      setPhase({ t: 'fail' })
+      later(() => setPhase((p) => (p.t === 'fail' ? { t: 'ask' } : p)), 2600) // 입력은 그대로 두고 다시 시도
+      return
+    }
     const kw = r.keywords.length ? `${r.keywords.join(', ')}…\n` : ''
     setPhase({ t: 'result', text: `${kw}오늘의 구슬은 '${LEVEL_LABELS[r.level]}'이구나` })
     answer.current = { answer: v, keywords: r.keywords, level: r.level }
@@ -82,7 +89,7 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
     setText('')
     setPhase({ t: 'none' })
     if (a) {
-      void window.api.submitAnswer({ kind: 'today', question, answer: a.answer, keywords: a.keywords, level: a.level }).finally(refresh)
+      void window.api.submitAnswer({ kind: 'today', question, answer: a.answer, keywords: a.keywords, level: a.level, deliveryId: todayDue?.deliveryId }).finally(refresh)
     }
   }
 
@@ -124,6 +131,7 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
       )}
       {phase.t === 'making' && <Bubble>구슬을 만들고 있어!</Bubble>}
       {phase.t === 'result' && <Bubble>{phase.text}</Bubble>}
+      {phase.t === 'fail' && <Bubble>잠깐 문제가 생겼어. 다시 한 번 보내줄래?</Bubble>}
       {phase.t === 'notready' && <Bubble>단기·장기 지표 질문은 아직 준비 중이에요!</Bubble>}
       {phase.t === 'orb' && answer.current && (
         <OrbInsert color={LEVEL_COLORS[answer.current.level]} setOffset={setOffset} setHeld={setHeld} onDone={finish} />

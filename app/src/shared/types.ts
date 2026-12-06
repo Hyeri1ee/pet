@@ -59,9 +59,9 @@ export interface AppState {
 
 /** 오늘 떠야 할 질문 */
 export interface DuePlan {
-  today: { due: boolean; format: TodayFormat; question: string } | null
-  short: { due: boolean; index: number; question: string; isRetry: boolean } | null
-  long: { due: boolean; index: number; question: string; isRetry: boolean } | null
+  today: { due: boolean; format: TodayFormat; question: string; deliveryId?: string } | null
+  short: { due: boolean; index: number; question: string; isRetry: boolean; deliveryId?: string } | null
+  long: { due: boolean; index: number; question: string; isRetry: boolean; deliveryId?: string } | null
 }
 
 export interface SubmitPayload {
@@ -72,6 +72,7 @@ export interface SubmitPayload {
   level: Level
   index?: number // short/long 질문 번호
   isRetry?: boolean
+  deliveryId?: string // 서버 연동 시 질문 배달 id
 }
 
 export interface KeywordResult {

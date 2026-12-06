@@ -9,6 +9,8 @@ import {
   hideGhost, showGhost, isHidden
 } from './windows'
 import { showContextMenu } from './menu'
+import { remoteEnabled, fetchDue, submitRemote, extractRemote, pushSettings, pushName } from './remote'
+import { EMOJIS } from '../shared/level'
 
 let quitting = false
 export function gracefulQuit(): void {
@@ -51,9 +53,11 @@ function tick(): void {
   // 자정 지나면 만료 처리
   if (today !== lastDate) {
     lastDate = today
-    mutate((s) => {
-      s.ghost = applyMissed(s.ghost, computeDue(s, new Date(now.getTime() - 86400000)), now)
-    })
+    if (!remoteEnabled) {
+      mutate((s) => {
+        s.ghost = applyMissed(s.ghost, computeDue(s, new Date(now.getTime() - 86400000)), now)
+      })
+    }
   }
   // hide 해제
   const h = getState().ghost.hiddenUntil
@@ -70,8 +74,16 @@ function tick(): void {
 export function setupIpc(): void {
   const h = ipcMain.handle.bind(ipcMain)
   h('getState', () => getState())
-  h('getDue', () => computeDue(getState(), new Date()))
-  h('submitAnswer', (_e, p: SubmitPayload): AnswerRecord => {
+  h('getDue', async () => {
+    if (!remoteEnabled) return computeDue(getState(), new Date())
+    try { return await fetchDue() } catch (e) { console.error('getDue failed', e); return { today: null, short: null, long: null } }
+  })
+  h('submitAnswer', async (_e, p: SubmitPayload): Promise<AnswerRecord> => {
+    if (remoteEnabled) {
+      // 이모지 답은 서버가 이모지에서 level 을 계산하므로 번호를 이모지로 바꿔 보낸다
+      const answer = p.keywords.length === 0 && /^[1-5]$/.test(p.answer) ? EMOJIS[Number(p.answer) - 1] : p.answer
+      return submitRemote({ ...p, answer })
+    }
     const now = new Date()
     const rec: AnswerRecord = {
       id: randomUUID(), date: todayStr(now), kind: p.kind, question: p.question,
@@ -83,18 +95,20 @@ export function setupIpc(): void {
     })
     return rec
   })
-  h('extractKeywords', (_e, t: string) => extractKeywords(t))
+  h('extractKeywords', (_e, t: string) => (remoteEnabled ? extractRemote(t) : extractKeywords(t)))
   h('updateSettings', (_e, patch: Partial<Settings>) => {
     const s = mutate((st) => {
       st.settings = { ...st.settings, ...patch }
     })
     applyLoginItem(s)
     registerShortcut()
+    if (remoteEnabled) pushSettings(patch)
   })
   h('setName', (_e, name: string) => {
     mutate((s) => {
       s.ghost.name = String(name).trim().slice(0, 20)
     })
+    if (remoteEnabled && String(name).trim()) pushName(String(name).trim().slice(0, 20))
   })
   h('markFirstRunSeen', () => {
     mutate((s) => {
@@ -141,13 +155,15 @@ export function setupIpc(): void {
 }
 
 /** 렌더러 로드 후 호출: 앱 시작 시 due 있으면 알림 */
-export function notifyStartup(): void {
+export function notifyStartup(remoteReady: Promise<void> = Promise.resolve()): void {
   const w = getGhostWindow()
   if (!w) return
   w.webContents.once('did-finish-load', () => {
-    setTimeout(() => {
-      const d = computeDue(getState(), new Date())
-      if (d.today?.due || d.short?.due || d.long?.due) w.webContents.send('ask-time')
+    setTimeout(async () => {
+      await remoteReady // 서버 로그인·동기화가 끝난 뒤(실패해도 진행)
+      let d
+      try { d = remoteEnabled ? await fetchDue() : computeDue(getState(), new Date()) } catch { d = null }
+      if (d && (d.today?.due || d.short?.due || d.long?.due)) w.webContents.send('ask-time')
       w.webContents.send('command', 'speak-wake')
     }, 800)
   })
