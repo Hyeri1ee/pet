@@ -16,7 +16,7 @@ export function setupTray(): void {
     tray?.setContextMenu(
       Menu.buildFromTemplate([
         { label: isHidden() ? '보이기' : '숨기기', click: () => (isHidden() ? showGhost() : hideGhost(null)) },
-        { label: '기록 보기', click: openShelf },
+        { label: '선반 보기', click: openShelf },
         { label: '설정', click: openSettings },
         { type: 'separator' },
         { label: '종료', click: gracefulQuit }

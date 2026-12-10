@@ -17,7 +17,7 @@ export function gracefulQuit(): void {
   if (quitting) return
   quitting = true
   getGhostWindow()?.webContents.send('command', 'speak-bye')
-  setTimeout(() => app.quit(), 1500)
+  setTimeout(() => app.quit(), 2400)
 }
 
 const sendGhost = (ch: string, ...a: unknown[]): void => getGhostWindow()?.webContents.send(ch, ...a)
