@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { emojiToLevel, EMOJIS } from '../../shared/level'
+import { isAmbiguous } from '../../shared/keywords'
 import { TODAY_EMOJI_Q, TODAY_ONELINE_Q } from '../../shared/questions'
 import { LEVEL_COLORS, LEVEL_LABELS, type DuePlan, type Level } from '../../shared/types'
 import { Bubble } from './Bubble'
@@ -10,6 +11,7 @@ type Phase =
   | { t: 'ask' }
   | { t: 'making' } // "구슬을 만들고 있어!"
   | { t: 'result'; text: string }
+  | { t: 'confirm'; preset: Level } // 점수가 애매할 때 한 번 되묻기
   | { t: 'orb' }
   | { t: 'notready' }
   | { t: 'fail' } // 키워드 추출 실패 → 안내 후 다시 입력
@@ -20,6 +22,9 @@ interface Props {
   setHeld: (c: string | null) => void
   askSignal: number // onAskTime 마다 증가
 }
+
+// 버튼은 디자인대로 '매우 좋음 → 매우 나쁨' 순서로 보여준다 (저장값은 1=나쁨 … 5=좋음 그대로)
+const BUTTON_ORDER = [5, 4, 3, 2, 1]
 
 const dayKey = (): string => new Date().toDateString()
 
@@ -77,10 +82,19 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
       later(() => setPhase((p) => (p.t === 'fail' ? { t: 'ask' } : p)), 2600) // 입력은 그대로 두고 다시 시도
       return
     }
+    answer.current = { answer: v, keywords: r.keywords, level: r.level }
+    if (isAmbiguous(v, r)) {
+      setPhase({ t: 'confirm', preset: r.level })
+      return
+    }
     const kw = r.keywords.length ? `${r.keywords.join(', ')}…\n` : ''
     setPhase({ t: 'result', text: `${kw}오늘의 구슬은 '${LEVEL_LABELS[r.level]}'이구나` })
-    answer.current = { answer: v, keywords: r.keywords, level: r.level }
     later(() => setPhase({ t: 'orb' }), 2600)
+  }
+
+  const confirmLevel = (level: Level): void => {
+    if (answer.current) answer.current = { ...answer.current, level }
+    setPhase({ t: 'orb' })
   }
 
   const finish = (): void => {
@@ -113,8 +127,8 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
           <div className="q">{question}</div>
           {format === 'emoji' ? (
             <div className="choices">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} className="choice" title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => pickEmoji(n)}>{n}</button>
+              {BUTTON_ORDER.map((n) => (
+                <button key={n} className="choice" title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => pickEmoji(n)}>{EMOJIS[n - 1]}</button>
               ))}
             </div>
           ) : (
@@ -130,6 +144,16 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
         </Bubble>
       )}
       {phase.t === 'making' && <Bubble>구슬을 만들고 있어!</Bubble>}
+      {phase.t === 'confirm' && (
+        <Bubble>
+          <div className="q">오늘 구슬이 '{LEVEL_LABELS[phase.preset]}' 맞아?</div>
+          <div className="choices">
+            {BUTTON_ORDER.map((n) => (
+              <button key={n} className={'choice' + (n === phase.preset ? ' on' : '')} title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => confirmLevel(emojiToLevel(n))}>{EMOJIS[n - 1]}</button>
+            ))}
+          </div>
+        </Bubble>
+      )}
       {phase.t === 'result' && <Bubble>{phase.text}</Bubble>}
       {phase.t === 'fail' && <Bubble>잠깐 문제가 생겼어. 다시 한 번 보내줄래?</Bubble>}
       {phase.t === 'notready' && <Bubble>단기·장기 지표 질문은 아직 준비 중이에요!</Bubble>}
