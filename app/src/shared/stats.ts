@@ -9,11 +9,13 @@ export function groupByMonth(records: AnswerRecord[]): Record<string, AnswerReco
   return out
 }
 
-export function topKeywords(records: AnswerRecord[], since: Date, limit = 10): { keyword: string; count: number }[] {
+export function topKeywords(records: AnswerRecord[], since: Date, limit = 10, until?: Date): { keyword: string; count: number }[] {
   const from = dstr(since)
+  const to = until ? dstr(until) : null
   const m = new Map<string, number>()
   for (const r of records) {
     if (r.date < from) continue
+    if (to && r.date > to) continue
     for (const k of r.keywords) m.set(k, (m.get(k) ?? 0) + 1)
   }
   return [...m.entries()]
@@ -28,4 +30,26 @@ export function ballsOfDay(records: AnswerRecord[], date: string): AnswerRecord[
   return records
     .filter((r) => r.date === date)
     .sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.createdAt - b.createdAt)
+}
+
+/** 기록이 있는 병(YYYY-MM) 중 이번 달을 뺀 것, 최신순 */
+export function pastMonths(byMonth: Record<string, AnswerRecord[]>, curYm: string): string[] {
+  return Object.keys(byMonth)
+    .filter((ym) => ym !== curYm && byMonth[ym].length > 0)
+    .sort((a, b) => (a < b ? 1 : -1))
+}
+
+/**
+ * 병 자세히의 '자주 나온 키워드' 집계 기간. 열어본 병(ym)의 달 안에서만 센다.
+ * - month: 그 달 전체
+ * - week: 기준일 포함 최근 7일 (기준일 = 이번 달 병이면 오늘, 지난 병이면 그 달 마지막 날), 달 안으로 제한
+ */
+export function keywordRange(ym: string, mode: 'week' | 'month', now: Date): { since: Date; until: Date } {
+  const [y, m] = ym.split('-').map(Number)
+  const first = new Date(y, m - 1, 1)
+  const last = new Date(y, m, 0)
+  if (mode === 'month') return { since: first, until: last }
+  const base = now.getFullYear() === y && now.getMonth() === m - 1 ? new Date(y, m - 1, now.getDate()) : last
+  const weekStart = new Date(base.getFullYear(), base.getMonth(), base.getDate() - 6)
+  return { since: weekStart < first ? first : weekStart, until: base }
 }

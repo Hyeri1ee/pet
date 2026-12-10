@@ -4,9 +4,12 @@ import type { AnswerRecord, Level } from '../../shared/types'
 import { useAppState } from '../shared-ui/useAppState'
 import { Jar } from '../shared-ui/Jar'
 import { Orb } from '../shared-ui/Orb'
-import { ballsOfDay, dateOf, groupByMonth, pad, topKeywords, WEEKDAY, ymOf } from './util'
+import { ballsOfDay, dateOf, groupByMonth, keywordRange, pad, pastMonths, topKeywords, WEEKDAY, ymOf } from './util'
 
-type View = { v: 'year' } | { v: 'jar'; ym: string } | { v: 'orb'; ym: string; date: string }
+type Home = 'month' | 'year' // 선반 첫 화면: 이번 달 크게(기본) / 1년 보기
+type View = { v: 'home' } | { v: 'jar'; ym: string } | { v: 'orb'; ym: string; date: string }
+
+const CAROUSEL = 6 // 지난 병 캐러셀에 한 번에 보이는 병 수
 
 const variantOf = (k: AnswerRecord['kind']): 'today' | 'short' | 'long' => (k === 'today' ? 'today' : k)
 const KIND_LABEL = { today: '오늘의 질문', short: '단기지표', long: '장기지표' } as const
@@ -15,33 +18,54 @@ export function App(): JSX.Element {
   const st = useAppState()
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
-  const [view, setView] = useState<View>({ v: 'year' })
+  const [home, setHome] = useState<Home>('month')
+  const [view, setView] = useState<View>({ v: 'home' })
+  const [carouselStart, setCarouselStart] = useState(0)
   const [kwMode, setKwMode] = useState<'week' | 'month'>('week')
   if (!st) return <div className="win" />
   const byMonth = groupByMonth(st.records)
   const curYm = ymOf(now)
 
-  const title = view.v === 'year' ? '유리병 선반' : view.v === 'jar' ? `${+view.ym.slice(5)}월 병` : formatDate(view.date)
-  const back = (): void => setView(view.v === 'orb' ? { v: 'jar', ym: view.ym } : { v: 'year' })
+  const title = view.v === 'home' ? '유리병 선반' : view.v === 'jar' ? `${+view.ym.slice(5)}월 병` : formatDate(view.date)
+  const back = (): void => setView(view.v === 'orb' ? { v: 'jar', ym: view.ym } : { v: 'home' })
 
   return (
     <div className="win">
       <div className="win-title">
         <span>
-          {view.v !== 'year' && <button className="back-btn" onClick={back}>◀ 뒤로</button>}
+          {view.v !== 'home' && <button className="back-btn" onClick={back}>◀ 뒤로</button>}
           {title}
         </span>
-        <button className="x-btn" onClick={() => window.api.closeSelf()}>×</button>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {view.v === 'home' && (
+            <>
+              <button className={'pill' + (home === 'year' ? ' on' : '')} onClick={() => setHome('year')}>1년</button>
+              <button className={'pill' + (home === 'month' ? ' on' : '')} onClick={() => setHome('month')}>이번 달</button>
+            </>
+          )}
+          <button className="x-btn" onClick={() => window.api.closeSelf()}>×</button>
+        </span>
       </div>
       <div className="win-body">
-        {view.v === 'year' && (
+        {view.v === 'home' && home === 'month' && (
+          <MonthHome
+            ym={curYm}
+            recs={byMonth[curYm] ?? []}
+            past={pastMonths(byMonth, curYm)}
+            byMonth={byMonth}
+            start={carouselStart}
+            setStart={setCarouselStart}
+            onOpen={(ym) => setView({ v: 'jar', ym })}
+          />
+        )}
+        {view.v === 'home' && home === 'year' && (
           <div>
             <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15, marginBottom: 8 }}>
               <button className="x-btn" onClick={() => setYear(year - 1)}>◀</button>
               <span style={{ margin: '0 12px' }}>{year}</span>
               <button className="x-btn" onClick={() => setYear(year + 1)}>▶</button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px 0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px 0' }}>
               {Array.from({ length: 12 }, (_, i) => {
                 const ym = `${year}-${pad(i + 1)}`
                 const recs = byMonth[ym] ?? []
@@ -98,9 +122,8 @@ function JarDetail(p: {
     if (weeks.length === 0 || dow === cols[0] || weeks[weeks.length - 1][cols.indexOf(dow)] !== null) weeks.push(cols.map(() => null))
     weeks[weeks.length - 1][cols.indexOf(dow)] = dateOf(dt)
   }
-  const now = new Date()
-  const since = p.kwMode === 'week' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6) : new Date(now.getFullYear(), now.getMonth(), 1)
-  const kws = topKeywords(p.all, since, 8)
+  const range = keywordRange(p.ym, p.kwMode, new Date())
+  const kws = topKeywords(p.all, range.since, 8, range.until)
 
   return (
     <div style={{ display: 'flex', gap: 12, height: '100%' }}>
@@ -118,7 +141,8 @@ function JarDetail(p: {
           })}
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
-          구슬 {p.recs.length}개 · 이벤트 구슬은 이중 테두리, 특별 구슬은 별 장식
+          구슬 {p.recs.length}개<br />
+          ● 오늘의 질문 &nbsp; ✦ 특별한 구슬 (단기·장기)
         </p>
       </div>
       <div style={{ width: 190, borderLeft: '3px solid #111', paddingLeft: 12 }}>
@@ -136,8 +160,41 @@ function JarDetail(p: {
   )
 }
 
+function MonthHome(p: {
+  ym: string
+  recs: AnswerRecord[]
+  past: string[]
+  byMonth: Record<string, AnswerRecord[]>
+  start: number
+  setStart: (n: number) => void
+  onOpen: (ym: string) => void
+}): JSX.Element {
+  const maxStart = Math.max(0, p.past.length - CAROUSEL)
+  const start = Math.min(p.start, maxStart)
+  const visible = p.past.slice(start, start + CAROUSEL)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+      <Jar orbs={p.recs.map((r) => r.level)} width={150} highlight onClick={() => p.onOpen(p.ym)} />
+      <div style={{ fontWeight: 800, fontSize: 15 }}>{+p.ym.slice(5)}월 · 구슬 {p.recs.length}개</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', justifyContent: 'center', borderTop: '3px solid #111', paddingTop: 10 }}>
+        <button className="x-btn" disabled={start === 0} onClick={() => p.setStart(Math.max(0, start - 1))} aria-label="더 최근 병">‹</button>
+        {visible.length === 0 && <span className="muted">지난 병이 아직 없어요</span>}
+        {visible.map((ym) => (
+          <div key={ym} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <Jar orbs={(p.byMonth[ym] ?? []).map((r) => r.level)} width={52} onClick={() => p.onOpen(ym)} />
+            <span className="muted" style={{ fontWeight: 700 }}>{+ym.slice(5)}월</span>
+          </div>
+        ))}
+        <button className="x-btn" disabled={start >= maxStart} onClick={() => p.setStart(Math.min(maxStart, start + 1))} aria-label="더 오래된 병">›</button>
+      </div>
+      <p className="muted">지난 병은 아래에서 넘겨보고, 위 버튼으로 1년 보기를 열 수 있어요</p>
+    </div>
+  )
+}
+
 function OrbDetail({ recs }: { recs: AnswerRecord[] }): JSX.Element {
   if (recs.length === 0) return <p className="muted">기록이 없어요</p>
+  // 하루에 구슬이 여러 개여도 슬라이드 없이 세로로 나열하고, 넘치면 창 본문(.win-body)이 스크롤된다
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {recs.map((r) => (
