@@ -46,7 +46,7 @@ export function App(): JSX.Element {
   useEffect(() => window.api.onCommand((cmd) => {
     if (cmd === 'speak-wake') say('morning', 4000)
     else if (cmd === 'speak-return') say('return', 4000)
-    else if (cmd === 'speak-bye') { flash('happy', 1500); say('bye', 1500) }
+    else if (cmd === 'speak-bye') { flash('happy', 2200); say('bye', 2200) }
   }), [flash, say])
 
   // 첫 실행 인사

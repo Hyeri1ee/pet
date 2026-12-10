@@ -25,7 +25,7 @@ const DICT: Entry[] = [
   { words: ['무난', '그저그래', '평범', '보통'], kw: '보통', score: 3 }
 ]
 
-export function extractKeywords(text: string): KeywordResult {
+function findHits(text: string): { kw: string; score: Level; pos: number }[] {
   const t = (text ?? '').replace(/\s+/g, '')
   const hits: { kw: string; score: Level; pos: number }[] = []
   for (const e of DICT) {
@@ -37,8 +37,28 @@ export function extractKeywords(text: string): KeywordResult {
     if (pos >= 0) hits.push({ kw: e.kw, score: e.score, pos })
   }
   hits.sort((a, b) => a.pos - b.pos)
+  return hits
+}
+
+export function extractKeywords(text: string): KeywordResult {
+  const hits = findHits(text)
   const top = hits.slice(0, 3)
   if (hits.length === 0) return { keywords: [], level: 3 }
   const avg = hits.reduce((s, h) => s + h.score, 0) / hits.length
   return { keywords: top.map((h) => h.kw), level: Math.min(5, Math.max(1, Math.round(avg))) as Level }
+}
+
+/** 키워드 점수 차가 이 값 이상이면 좋은 말·나쁜 말이 섞인 것으로 본다 */
+export const MIXED_SPREAD = 3
+
+/**
+ * 점수 판단이 애매한가? (애매할 때만 사용자에게 한 번 되묻는다)
+ * - 분석 결과에 키워드가 하나도 없음
+ * - 좋은 키워드와 나쁜 키워드가 섞여 점수 차가 큼 (예: 회의는 힘들었는데 칭찬받아 뿌듯)
+ */
+export function isAmbiguous(text: string, result: KeywordResult): boolean {
+  if (result.keywords.length === 0) return true
+  const scores = findHits(text).map((h) => h.score)
+  if (scores.length < 2) return false
+  return Math.max(...scores) - Math.min(...scores) >= MIXED_SPREAD
 }

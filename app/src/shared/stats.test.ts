@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupByMonth, topKeywords, ballsOfDay } from './stats'
+import { groupByMonth, topKeywords, ballsOfDay, pastMonths, keywordRange } from './stats'
 import type { AnswerRecord } from './types'
 const r = (id: string, date: string, kind: AnswerRecord['kind'], keywords: string[] = [], createdAt = 0): AnswerRecord =>
   ({ id, date, kind, question: 'q', answer: 'a', keywords, level: 3, createdAt })
@@ -11,4 +11,20 @@ describe('stats', () => {
     expect(topKeywords(recs, new Date(2026, 4, 1), 1)).toEqual([{ keyword: '회의', count: 3 }])
   })
   it('ballsOfDay order', () => { expect(ballsOfDay(recs, '2026-06-02').map((x) => x.kind)).toEqual(['today', 'short', 'long']); expect(ballsOfDay(recs, '2026-01-01')).toEqual([]) })
+  it('topKeywords until', () => {
+    expect(topKeywords(recs, new Date(2026, 5, 1), 10, new Date(2026, 5, 5))).toEqual([{ keyword: '야근', count: 1 }, { keyword: '회의', count: 1 }])
+  })
+  it('pastMonths excludes current, newest first', () => {
+    const g = { '2026-04': [recs[0]], '2026-06': [recs[1]], '2026-05': [recs[0]], '2026-03': [] as AnswerRecord[] }
+    expect(pastMonths(g, '2026-06')).toEqual(['2026-05', '2026-04'])
+  })
+  it('keywordRange: past month stays inside that month', () => {
+    const now = new Date(2026, 11, 10)
+    expect(keywordRange('2026-06', 'month', now)).toEqual({ since: new Date(2026, 5, 1), until: new Date(2026, 5, 30) })
+    expect(keywordRange('2026-06', 'week', now)).toEqual({ since: new Date(2026, 5, 24), until: new Date(2026, 5, 30) })
+  })
+  it('keywordRange: current month week ends today and is clipped to month start', () => {
+    expect(keywordRange('2026-12', 'week', new Date(2026, 11, 10))).toEqual({ since: new Date(2026, 11, 4), until: new Date(2026, 11, 10) })
+    expect(keywordRange('2026-12', 'week', new Date(2026, 11, 3))).toEqual({ since: new Date(2026, 11, 1), until: new Date(2026, 11, 3) })
+  })
 })

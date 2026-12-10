@@ -30,7 +30,7 @@ body { background: transparent !important; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
 .bubble .q { font-weight: 700; margin-bottom: 8px; }
 .choices { display: flex; gap: 8px; justify-content: center; }
-.choice { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; padding: 0; }
+.choice { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
 .choice:hover, .choice.on { background: var(--ink); color: #fff; }
 .row { display: flex; gap: 6px; }
 .row input { flex: 1; min-width: 180px; border: 1.5px solid var(--ink); border-radius: 6px; padding: 6px 8px; font-size: 12px; -webkit-user-select: text; user-select: text; outline: none; }

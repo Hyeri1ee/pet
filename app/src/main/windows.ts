@@ -150,7 +150,7 @@ function openSub(key: string, page: string, opts: { width: number; height: numbe
   subWins[key] = win
 }
 
-export const openShelf = (): void => openSub('shelf', 'shelf', { width: 640, height: 520, title: '퇴근 유령 - 기록' })
+export const openShelf = (): void => openSub('shelf', 'shelf', { width: 640, height: 520, title: '퇴근 유령 - 선반' })
 export const openSettings = (): void => openSub('settings', 'settings', { width: 480, height: 560, title: '퇴근 유령 - 설정' })
 export const openName = (): void => openSub('name', 'name', { width: 360, height: 240, title: '이름 짓기' })
 

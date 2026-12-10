@@ -29,7 +29,7 @@ export function buildMenu(): Menu {
       click: () => set({ [key]: v } as Partial<Settings>)
     }))
   return Menu.buildFromTemplate([
-    { label: '기록 보기', click: openShelf },
+    { label: '선반 보기', click: openShelf },
     { label: st.ghost.name ? '이름 바꾸기' : '이름 짓기', click: openName },
     { label: '숨기기', submenu: hideItems() },
     { type: 'separator' },

@@ -1,6 +1,6 @@
 // ===== 공유 계약 (모든 모듈이 이 파일을 기준으로 함. 수정 시 오케스트레이터에게 보고) =====
 
-/** 5단계 결과. 1 아주 나쁨 … 5 아주 좋음 */
+/** 5단계 결과. 1 매우 나쁨 … 5 매우 좋음 */
 export type Level = 1 | 2 | 3 | 4 | 5
 /** 오늘의 질문 / 단기지표(주 1회 수요일) / 장기지표(월 1회 마지막 근무 요일) */
 export type QuestionKind = 'today' | 'short' | 'long'
@@ -119,10 +119,10 @@ declare global {
 }
 
 export const LEVEL_COLORS: Record<Level, string> = {
-  5: '#2EB872', // 아주 좋음 초록
+  5: '#2EB872', // 매우 좋음 초록
   4: '#9BD53B', // 좋음 연두
   3: '#F5D33A', // 보통 노랑
   2: '#F59A3A', // 나쁨 주황
-  1: '#E5484D' // 아주 나쁨 빨강
+  1: '#E5484D' // 매우 나쁨 빨강
 }
-export const LEVEL_LABELS: Record<Level, string> = { 5: '아주 좋음', 4: '좋음', 3: '보통', 2: '나쁨', 1: '아주 나쁨' }
+export const LEVEL_LABELS: Record<Level, string> = { 5: '매우 좋음', 4: '좋음', 3: '보통', 2: '나쁨', 1: '매우 나쁨' }

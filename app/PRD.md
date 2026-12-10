@@ -22,7 +22,7 @@
 - [x] C1 `Ghost.tsx`: SVG 유령(흰 몸·검은 외곽선·헤드셋), 상태 idle(헤드셋 음악 둥실)/walk/sleep(zZ)/happy(눈웃음+하트)/surprised/눈 깜빡임. 크기 prop. 투명 배경.
 - [x] C2 `useGhostBehavior.ts`: 걷기(작업표시줄 위 왔다갔다, settings.walk), 가만히, 드래그(놓은 자리 저장, 작업표시줄 위로 스냅), 클릭 반응(머리/몸 구분 깜짝+한마디), 마우스 좌우 쓰다듬기, 더블클릭→openShelf, 우클릭→showContextMenu, 유령/말풍선/카드 영역 밖은 setIgnoreMouse(true), idle→졸기→깨서 한마디. 
 - [x] C3 `Bubble.tsx`+`useTalk.ts`: 말풍선, dialogue.createSpeaker로 시간대·무작위 말 걸기(빈도 설정, 몇 초 뒤 사라짐), 첫 실행/출근/돌아옴/종료 인사.
-- [x] C4 `QuestionFlow.tsx`: 질문 도착 아이콘(머리 위 편지 A안, 통통 튐) → 클릭 시 말풍선 안에서 답하기. 이모지 날: 1~5 원형 버튼 누르면 확인 없이 구슬 단계로. 한줄평 날: 입력(40자, Enter)→extractKeywords→"회의, 피곤… 오늘의 구슬은 '나쁨'이구나" 말풍선(바로 결과, 확인 질문 없음)→구슬 단계. 자정 지나면 아이콘 사라짐. 단기/장기 도착 시 아이콘만 표시하고 "준비 중" 말풍선(게임 답변 제외).
+- [x] C4 `QuestionFlow.tsx`: 질문 도착 아이콘(머리 위 편지 A안, 통통 튐) → 클릭 시 말풍선 안에서 답하기. 이모지 날: 이모지 5개 버튼(매우 좋음→매우 나쁨 순)을 누르면 확인 없이 구슬 단계로. 한줄평 날: 입력(40자, Enter)→extractKeywords→"회의, 피곤… 오늘의 구슬은 '나쁨'이구나" 말풍선→구슬 단계. 단, 키워드가 없거나 좋은/나쁜 키워드가 섞여 점수가 애매하면(`isAmbiguous`) 결과 말풍선 대신 "오늘 구슬이 '나쁨' 맞아?" 확인 카드(계산값 미리 선택)로 한 번 되묻는다. 자정 지나면 아이콘 사라짐. 단기/장기 도착 시 아이콘만 표시하고 "준비 중" 말풍선(게임 답변 제외).
 - [x] C5 `OrbInsert.tsx`: 구슬 넣기 연출 5단계(구슬 등장→옆에 이번 달 유리병 등장→유령이 구슬 들고 병까지 걸어감→쏙 넣기→병 사라짐), 구슬 색=LEVEL_COLORS, 끝나면 submitAnswer 호출. 별도 창 없음.
 - Done when (C 전체): `npx electron-vite build` 가 `out/renderer/ghost.html` 생성, `npx tsc --noEmit` 에서 src/renderer/ghost* 오류 0
 
