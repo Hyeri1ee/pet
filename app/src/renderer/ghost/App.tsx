@@ -6,6 +6,7 @@ import { OrbSvg } from './OrbInsert'
 import { QuestionFlow } from './QuestionFlow'
 import { useGhostBehavior } from './useGhostBehavior'
 import { useTalk } from './useTalk'
+import { BYE_SHOW_MS } from '../../shared/tuning'
 
 const SCALE = { small: 0.8, normal: 1, large: 1.3 }
 
@@ -46,7 +47,7 @@ export function App(): JSX.Element {
   useEffect(() => window.api.onCommand((cmd) => {
     if (cmd === 'speak-wake') say('morning', 4000)
     else if (cmd === 'speak-return') say('return', 4000)
-    else if (cmd === 'speak-bye') { flash('happy', 2200); say('bye', 2200) }
+    else if (cmd === 'speak-bye') { flash('happy', BYE_SHOW_MS); say('bye', BYE_SHOW_MS) }
   }), [flash, say])
 
   // 첫 실행 인사

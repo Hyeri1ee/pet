@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LEVEL_COLORS, LEVEL_LABELS } from '../../shared/types'
 import type { AnswerRecord, Level } from '../../shared/types'
+import { KEYWORD_CHIPS, SHELF_CAROUSEL } from '../../shared/tuning'
 import { useAppState } from '../shared-ui/useAppState'
 import { Jar } from '../shared-ui/Jar'
 import { Orb } from '../shared-ui/Orb'
@@ -9,7 +10,6 @@ import { ballsOfDay, dateOf, groupByMonth, keywordRange, pad, pastMonths, topKey
 type Home = 'month' | 'year' // 선반 첫 화면: 이번 달 크게(기본) / 1년 보기
 type View = { v: 'home' } | { v: 'jar'; ym: string } | { v: 'orb'; ym: string; date: string }
 
-const CAROUSEL = 6 // 지난 병 캐러셀에 한 번에 보이는 병 수
 
 const variantOf = (k: AnswerRecord['kind']): 'today' | 'short' | 'long' => (k === 'today' ? 'today' : k)
 const KIND_LABEL = { today: '오늘의 질문', short: '단기지표', long: '장기지표' } as const
@@ -123,7 +123,7 @@ function JarDetail(p: {
     weeks[weeks.length - 1][cols.indexOf(dow)] = dateOf(dt)
   }
   const range = keywordRange(p.ym, p.kwMode, new Date())
-  const kws = topKeywords(p.all, range.since, 8, range.until)
+  const kws = topKeywords(p.all, range.since, KEYWORD_CHIPS, range.until)
 
   return (
     <div style={{ display: 'flex', gap: 12, height: '100%' }}>
@@ -169,9 +169,9 @@ function MonthHome(p: {
   setStart: (n: number) => void
   onOpen: (ym: string) => void
 }): JSX.Element {
-  const maxStart = Math.max(0, p.past.length - CAROUSEL)
+  const maxStart = Math.max(0, p.past.length - SHELF_CAROUSEL)
   const start = Math.min(p.start, maxStart)
-  const visible = p.past.slice(start, start + CAROUSEL)
+  const visible = p.past.slice(start, start + SHELF_CAROUSEL)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
       <Jar orbs={p.recs.map((r) => r.level)} width={150} highlight onClick={() => p.onOpen(p.ym)} />

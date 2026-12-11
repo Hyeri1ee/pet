@@ -48,8 +48,8 @@ export function extractKeywords(text: string): KeywordResult {
   return { keywords: top.map((h) => h.kw), level: Math.min(5, Math.max(1, Math.round(avg))) as Level }
 }
 
-/** 키워드 점수 차가 이 값 이상이면 좋은 말·나쁜 말이 섞인 것으로 본다 */
-export const MIXED_SPREAD = 3
+import { MIXED_SPREAD } from './tuning'
+export { MIXED_SPREAD }
 
 /**
  * 점수 판단이 애매한가? (애매할 때만 사용자에게 한 번 되묻는다)
