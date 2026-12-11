@@ -4,3 +4,4 @@ agent-B: B1~B4 완료 (main/store,windows,ipc,menu,tray,index + preload). main·
 agent-A: A1~A5 완료 (src/shared 7모듈 + 테스트 5파일, vitest 31개 통과)
 agent-C: C1~C5 유령 렌더러 구현 완료 (ghost.html, ghost/*), build·tsc 통과
 E1/E2 통합 검증 통과 (tsc 0, vitest 31, build ok, dev 12초 크래시 없음)
+agent-F: F1 완료 - PRD A~E 본문을 현행 코드(선반 보기, 종료 2.2/2.4초, 선반 v2, ✦ 표기)에 맞게 수정
