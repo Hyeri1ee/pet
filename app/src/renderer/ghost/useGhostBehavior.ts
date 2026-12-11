@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VisualMood } from './Ghost'
+import { createClickGate } from '../../shared/clickGate'
 
 interface Opts {
   walk: boolean
@@ -29,6 +30,12 @@ export function useGhostBehavior(o: Opts) {
     setForced(m)
     forcedTimer.current = window.setTimeout(() => setForced(null), ms)
   }, [])
+
+  const lastPart = useRef<'head' | 'body'>('body')
+  const gate = useRef(createClickGate({
+    onSingle: () => { flash('surprised', 900); opts.current.onClickPart(lastPart.current) },
+    onDouble: () => window.api.openShelf()
+  }))
 
   // 걷기 루프
   useEffect(() => {
@@ -121,17 +128,15 @@ export function useGhostBehavior(o: Opts) {
       window.api.savePosition(Math.round(b.x), Math.round(y))
     } else {
       const r = el.getBoundingClientRect()
-      const part = e.clientY - r.top < r.height * 0.45 ? 'head' : 'body'
-      flash('surprised', 900)
-      opts.current.onClickPart(part)
+      lastPart.current = e.clientY - r.top < r.height * 0.45 ? 'head' : 'body'
+      gate.current.click()
     }
-  }, [flash])
+  }, [])
 
   const handlers = {
     onPointerDown: (e: React.PointerEvent) => { void onPointerDown(e) },
     onPointerMove,
     onPointerUp,
-    onDoubleClick: () => window.api.openShelf(),
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); window.api.showContextMenu() }
   }
   const base: VisualMood = o.sleeping ? 'sleep' : walking ? 'walk' : 'idle'
