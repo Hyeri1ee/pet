@@ -36,3 +36,23 @@
 ## E. 통합 (오케스트레이터)
 - [x] E1 `npx tsc --noEmit` 전체 0, `npx vitest run` 전체 통과, `npx electron-vite build` 성공
 - [x] E2 앱 실제 실행 스모크: `npx electron-vite dev` 5초 구동 후 크래시 로그 없음
+
+## F. 와이어프레임 v2 후속 — 결정 불필요 항목 (Ralph 루프)
+근거: `docs/와이어프레임_논의.md`. **이 섹션은 결정이 필요 없는 작업만 담는다.** 논의 문서 3절 "아직 정해야 하는 것"의 동작은 바꾸지 않는다(값·문구·흐름 그대로).
+공통 규칙: 위에서부터 순서대로 1개씩. `src/shared/types.ts` 수정 금지. 각 태스크는 **동작 변화 없음**이 원칙(F2만 버그 수정). 모든 태스크의 Done when에는 공통 검증 `npm run typecheck && npm test && npm run build` 통과가 포함된다. 완료 시 `[x]` + `progress.txt`에 `agent-F: F<n> ...` 한 줄.
+
+- [ ] F1 **PRD 현행화(A~E 본문만)**: 현재 코드와 다른 설명을 고친다. 최소 대상 — B4 메뉴·트레이 "기록 보기"→"선반 보기", 종료 인사(1.5초→실제 값, `src/main/ipc.ts` quit 지연과 ghost `speak-bye` 표시 시간), D1 선반(연도 ◀▶ 3칸×4 → "이번 달 크게 + 지난 병 캐러셀 + [1년|이번 달] 토글, 1년 4열×3행", 구슬 자세히 세로 나열), 구슬 표기(단기·장기 ✦, 범례). C5는 내용 유지하고 끝에 "(구버전 연출. B안 교체는 보류 — 와이어프레임_논의 3-3)" 주석만 단다. 코드를 읽고 사실만 적는다(추측 금지). 체크박스 상태는 바꾸지 않는다. Done when: `git diff --stat`에 `app/PRD.md`만 변경, 위 대상 문구가 모두 반영됨(`sed -n '/^## B\./,/^## F\./p' app/PRD.md | grep -c "기록 보기"` 결과 0).
+- [ ] F2 **더블클릭 시 클릭 반응 2번 나오는 버그**: 지금은 `useGhostBehavior.ts` pointerup마다 클릭 반응(surprised + onClickPart)이 나가고, 더블클릭은 그와 별개로 `openShelf`. 해결: `src/shared/clickGate.ts`에 `createClickGate({ delayMs, onSingle, onDouble })` 순수 로직(타이머 주입 가능)을 만들고, 첫 클릭 후 `delayMs`(기본 250, F3의 tuning 값 사용 가능) 안에 두 번째 클릭이 오면 single을 취소하고 double만 실행. `useGhostBehavior`는 이 게이트를 거쳐 클릭/더블클릭을 처리(onDoubleClick 핸들러 대신 게이트 사용). 드래그(`moved`)는 게이트를 거치지 않는다. Done when: `src/shared/clickGate.test.ts`(vi.useFakeTimers) — 단일 클릭→single 1회, 더블클릭→double 1회·single 0회, 느린 두 클릭→single 2회 — 통과 + 공통 검증.
+- [ ] F3 **임시값을 `src/shared/tuning.ts` 한 곳으로**: 값은 그대로 두고 위치만 옮긴다. 각 상수에 한 줄 주석(무엇·근거 섹션 번호, 예: `// 3-7 졸음 기준(미정)`). 대상 —
+  - `IDLE_SLEEP_SEC = 300` ← `src/main/ipc.ts` `getSystemIdleTime() >= 300`
+  - `GRAVITY_SNAP_PX = 80` ← `src/renderer/ghost/useGhostBehavior.ts` `ground - 80`
+  - `KEYWORD_CHIPS = 8` ← `src/renderer/shelf/App.tsx` `topKeywords(..., 8, ...)`
+  - `SHELF_CAROUSEL = 6` ← `src/renderer/shelf/App.tsx` `const CAROUSEL = 6`
+  - `MIXED_SPREAD = 3` ← `src/shared/keywords.ts` (keywords.ts는 tuning에서 import해 **re-export 유지**, 기존 import 깨지지 않게)
+  - `BYE_SHOW_MS = 2200`, `QUIT_DELAY_MS = 2400` ← ghost `App.tsx` speak-bye, `src/main/ipc.ts` quit 지연
+  - `CLICK_GATE_MS = 250` ← F2
+  Done when: `grep -rnE "(>= 300|ground - 80|CAROUSEL = 6|, 8, range)" app/src` 결과 없음 + 공통 검증 + 기존 테스트 수정 없이 통과.
+- [ ] F4 **선반 캐러셀 페이지 계산 테스트**: `shelf/App.tsx` `MonthHome`의 `maxStart`/`start` 보정/`visible` 계산을 `src/shared/stats.ts`의 `carouselPage(past, start, size)` → `{ visible, start, canPrev, canNext }`로 옮기고 App은 이를 사용. (`pastMonths`·`keywordRange`는 이미 `stats.test.ts`에 있음 — 중복 작성 금지.) Done when: `stats.test.ts`에 케이스 추가 — 빈 목록, size 이하, size 초과 시 끝 페이지, start가 범위를 넘으면 maxStart로 보정 — 통과 + 공통 검증.
+
+### F 범위 밖 (Ralph가 손대지 말 것)
+통합 3탭 창(3-1), "나중에 할래"·X(3-2), 이모지 방향, 구슬 넣기 B안(3-3), 단기·장기 답하기(3-4), 클릭 머리/몸 반응·중력 규칙·졸음 기준 변경(3-7), 파일 먹기(3-8). 하다가 이 결정이 필요해 보이면 구현하지 말고 `progress.txt`에 `agent-F: 보류 - <이유>`로 남긴다.
