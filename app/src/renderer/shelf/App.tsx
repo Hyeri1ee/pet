@@ -5,7 +5,7 @@ import { KEYWORD_CHIPS, SHELF_CAROUSEL } from '../../shared/tuning'
 import { useAppState } from '../shared-ui/useAppState'
 import { Jar } from '../shared-ui/Jar'
 import { Orb } from '../shared-ui/Orb'
-import { ballsOfDay, dateOf, groupByMonth, keywordRange, pad, pastMonths, topKeywords, WEEKDAY, ymOf } from './util'
+import { ballsOfDay, carouselPage, dateOf, groupByMonth, keywordRange, pad, pastMonths, topKeywords, WEEKDAY, ymOf } from './util'
 
 type Home = 'month' | 'year' // 선반 첫 화면: 이번 달 크게(기본) / 1년 보기
 type View = { v: 'home' } | { v: 'jar'; ym: string } | { v: 'orb'; ym: string; date: string }
@@ -169,15 +169,13 @@ function MonthHome(p: {
   setStart: (n: number) => void
   onOpen: (ym: string) => void
 }): JSX.Element {
-  const maxStart = Math.max(0, p.past.length - SHELF_CAROUSEL)
-  const start = Math.min(p.start, maxStart)
-  const visible = p.past.slice(start, start + SHELF_CAROUSEL)
+  const { visible, start, canPrev, canNext } = carouselPage(p.past, p.start, SHELF_CAROUSEL)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
       <Jar orbs={p.recs.map((r) => r.level)} width={150} highlight onClick={() => p.onOpen(p.ym)} />
       <div style={{ fontWeight: 800, fontSize: 15 }}>{+p.ym.slice(5)}월 · 구슬 {p.recs.length}개</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', justifyContent: 'center', borderTop: '3px solid #111', paddingTop: 10 }}>
-        <button className="x-btn" disabled={start === 0} onClick={() => p.setStart(Math.max(0, start - 1))} aria-label="더 최근 병">‹</button>
+        <button className="x-btn" disabled={!canPrev} onClick={() => p.setStart(start - 1)} aria-label="더 최근 병">‹</button>
         {visible.length === 0 && <span className="muted">지난 병이 아직 없어요</span>}
         {visible.map((ym) => (
           <div key={ym} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -185,7 +183,7 @@ function MonthHome(p: {
             <span className="muted" style={{ fontWeight: 700 }}>{+ym.slice(5)}월</span>
           </div>
         ))}
-        <button className="x-btn" disabled={start >= maxStart} onClick={() => p.setStart(Math.min(maxStart, start + 1))} aria-label="더 오래된 병">›</button>
+        <button className="x-btn" disabled={!canNext} onClick={() => p.setStart(start + 1)} aria-label="더 오래된 병">›</button>
       </div>
       <p className="muted">지난 병은 아래에서 넘겨보고, 위 버튼으로 1년 보기를 열 수 있어요</p>
     </div>

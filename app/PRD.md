@@ -52,7 +52,7 @@
   - `BYE_SHOW_MS = 2200`, `QUIT_DELAY_MS = 2400` ← ghost `App.tsx` speak-bye, `src/main/ipc.ts` quit 지연
   - `CLICK_GATE_MS = 250` ← F2
   Done when: `grep -rnE "(>= 300|ground - 80|CAROUSEL = 6|, 8, range)" app/src` 결과 없음 + 공통 검증 + 기존 테스트 수정 없이 통과.
-- [ ] F4 **선반 캐러셀 페이지 계산 테스트**: `shelf/App.tsx` `MonthHome`의 `maxStart`/`start` 보정/`visible` 계산을 `src/shared/stats.ts`의 `carouselPage(past, start, size)` → `{ visible, start, canPrev, canNext }`로 옮기고 App은 이를 사용. (`pastMonths`·`keywordRange`는 이미 `stats.test.ts`에 있음 — 중복 작성 금지.) Done when: `stats.test.ts`에 케이스 추가 — 빈 목록, size 이하, size 초과 시 끝 페이지, start가 범위를 넘으면 maxStart로 보정 — 통과 + 공통 검증.
+- [x] F4 **선반 캐러셀 페이지 계산 테스트**: `shelf/App.tsx` `MonthHome`의 `maxStart`/`start` 보정/`visible` 계산을 `src/shared/stats.ts`의 `carouselPage(past, start, size)` → `{ visible, start, canPrev, canNext }`로 옮기고 App은 이를 사용. (`pastMonths`·`keywordRange`는 이미 `stats.test.ts`에 있음 — 중복 작성 금지.) Done when: `stats.test.ts`에 케이스 추가 — 빈 목록, size 이하, size 초과 시 끝 페이지, start가 범위를 넘으면 maxStart로 보정 — 통과 + 공통 검증.
 
 ### F 범위 밖 (Ralph가 손대지 말 것)
 통합 3탭 창(3-1), "나중에 할래"·X(3-2), 이모지 방향, 구슬 넣기 B안(3-3), 단기·장기 답하기(3-4), 클릭 머리/몸 반응·중력 규칙·졸음 기준 변경(3-7), 파일 먹기(3-8). 하다가 이 결정이 필요해 보이면 구현하지 말고 `progress.txt`에 `agent-F: 보류 - <이유>`로 남긴다.

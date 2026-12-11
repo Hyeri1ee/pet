@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupByMonth, topKeywords, ballsOfDay, pastMonths, keywordRange } from './stats'
+import { groupByMonth, topKeywords, ballsOfDay, pastMonths, keywordRange, carouselPage } from './stats'
 import type { AnswerRecord } from './types'
 const r = (id: string, date: string, kind: AnswerRecord['kind'], keywords: string[] = [], createdAt = 0): AnswerRecord =>
   ({ id, date, kind, question: 'q', answer: 'a', keywords, level: 3, createdAt })
@@ -26,5 +26,13 @@ describe('stats', () => {
   it('keywordRange: current month week ends today and is clipped to month start', () => {
     expect(keywordRange('2026-12', 'week', new Date(2026, 11, 10))).toEqual({ since: new Date(2026, 11, 4), until: new Date(2026, 11, 10) })
     expect(keywordRange('2026-12', 'week', new Date(2026, 11, 3))).toEqual({ since: new Date(2026, 11, 1), until: new Date(2026, 11, 3) })
+  })
+  it('carouselPage: empty, within size, last page, clamped start', () => {
+    const p = ['a', 'b', 'c', 'd', 'e']
+    expect(carouselPage([], 0, 3)).toEqual({ visible: [], start: 0, canPrev: false, canNext: false })
+    expect(carouselPage(['a', 'b'], 0, 3)).toEqual({ visible: ['a', 'b'], start: 0, canPrev: false, canNext: false })
+    expect(carouselPage(p, 2, 3)).toEqual({ visible: ['c', 'd', 'e'], start: 2, canPrev: true, canNext: false })
+    expect(carouselPage(p, 9, 3)).toEqual({ visible: ['c', 'd', 'e'], start: 2, canPrev: true, canNext: false })
+    expect(carouselPage(p, 1, 3)).toEqual({ visible: ['b', 'c', 'd'], start: 1, canPrev: true, canNext: true })
   })
 })

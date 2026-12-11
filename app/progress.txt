@@ -7,3 +7,4 @@ E1/E2 통합 검증 통과 (tsc 0, vitest 31, build ok, dev 12초 크래시 없�
 agent-F: F1 완료 - PRD A~E 본문을 현행 코드(선반 보기, 종료 2.2/2.4초, 선반 v2, ✦ 표기)에 맞게 수정
 agent-F: F2 완료 - src/shared/clickGate.ts 추가, useGhostBehavior가 게이트로 클릭/더블클릭 처리(더블클릭 시 클릭 반응 중복 제거), 테스트 3건
 agent-F: F3 완료 - src/shared/tuning.ts에 임시값 8개 이동(keywords.ts는 MIXED_SPREAD re-export 유지), 값·테스트 변경 없음
+agent-F: F4 완료 - stats.ts에 carouselPage 추가, shelf MonthHome이 사용, stats.test.ts에 케이스 추가(44 tests 통과)
