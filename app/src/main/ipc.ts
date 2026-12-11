@@ -11,13 +11,14 @@ import {
 import { showContextMenu } from './menu'
 import { remoteEnabled, fetchDue, submitRemote, extractRemote, pushSettings, pushName } from './remote'
 import { EMOJIS } from '../shared/level'
+import { IDLE_SLEEP_SEC, QUIT_DELAY_MS } from '../shared/tuning'
 
 let quitting = false
 export function gracefulQuit(): void {
   if (quitting) return
   quitting = true
   getGhostWindow()?.webContents.send('command', 'speak-bye')
-  setTimeout(() => app.quit(), 2400)
+  setTimeout(() => app.quit(), QUIT_DELAY_MS)
 }
 
 const sendGhost = (ch: string, ...a: unknown[]): void => getGhostWindow()?.webContents.send(ch, ...a)
@@ -142,7 +143,7 @@ export function setupIpc(): void {
   // idle
   let idle = false
   setInterval(() => {
-    const now = powerMonitor.getSystemIdleTime() >= 300
+    const now = powerMonitor.getSystemIdleTime() >= IDLE_SLEEP_SEC
     if (now !== idle) {
       idle = now
       sendGhost('idle', idle)

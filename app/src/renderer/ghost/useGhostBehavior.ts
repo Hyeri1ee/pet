@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VisualMood } from './Ghost'
+import { createClickGate } from '../../shared/clickGate'
+import { CLICK_GATE_MS, GRAVITY_SNAP_PX } from '../../shared/tuning'
 
 interface Opts {
   walk: boolean
@@ -29,6 +31,13 @@ export function useGhostBehavior(o: Opts) {
     setForced(m)
     forcedTimer.current = window.setTimeout(() => setForced(null), ms)
   }, [])
+
+  const lastPart = useRef<'head' | 'body'>('body')
+  const gate = useRef(createClickGate({
+    delayMs: CLICK_GATE_MS,
+    onSingle: () => { flash('surprised', 900); opts.current.onClickPart(lastPart.current) },
+    onDouble: () => window.api.openShelf()
+  }))
 
   // 걷기 루프
   useEffect(() => {
@@ -115,23 +124,21 @@ export function useGhostBehavior(o: Opts) {
       let y = b.y
       // 중력: 바닥 근처에 놓았을 때만 바닥에 앉힘. 높이 놓으면 그 자리에 둠
       const ground = b.work.y + b.work.h - b.h
-      if (opts.current.gravity && y > ground - 80) y = ground
+      if (opts.current.gravity && y > ground - GRAVITY_SNAP_PX) y = ground
       b.y = y
       window.api.moveWindow(Math.round(b.x), Math.round(y))
       window.api.savePosition(Math.round(b.x), Math.round(y))
     } else {
       const r = el.getBoundingClientRect()
-      const part = e.clientY - r.top < r.height * 0.45 ? 'head' : 'body'
-      flash('surprised', 900)
-      opts.current.onClickPart(part)
+      lastPart.current = e.clientY - r.top < r.height * 0.45 ? 'head' : 'body'
+      gate.current.click()
     }
-  }, [flash])
+  }, [])
 
   const handlers = {
     onPointerDown: (e: React.PointerEvent) => { void onPointerDown(e) },
     onPointerMove,
     onPointerUp,
-    onDoubleClick: () => window.api.openShelf(),
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); window.api.showContextMenu() }
   }
   const base: VisualMood = o.sleeping ? 'sleep' : walking ? 'walk' : 'idle'

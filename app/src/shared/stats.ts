@@ -39,6 +39,13 @@ export function pastMonths(byMonth: Record<string, AnswerRecord[]>, curYm: strin
     .sort((a, b) => (a < b ? 1 : -1))
 }
 
+/** 지난 병 캐러셀의 한 페이지. start가 범위를 넘으면 끝 페이지로 보정 */
+export function carouselPage(past: string[], start: number, size: number): { visible: string[]; start: number; canPrev: boolean; canNext: boolean } {
+  const maxStart = Math.max(0, past.length - size)
+  const s = Math.min(start, maxStart)
+  return { visible: past.slice(s, s + size), start: s, canPrev: s > 0, canNext: s < maxStart }
+}
+
 /**
  * 병 자세히의 '자주 나온 키워드' 집계 기간. 열어본 병(ym)의 달 안에서만 센다.
  * - month: 그 달 전체
