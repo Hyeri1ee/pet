@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VisualMood } from './Ghost'
 import { createClickGate } from '../../shared/clickGate'
-import { CLICK_GATE_MS, GRAVITY_SNAP_PX } from '../../shared/tuning'
+import { CLICK_GATE_MS, FALL_MS, GRAVITY_SNAP_PX } from '../../shared/tuning'
 
 interface Opts {
   walk: boolean
@@ -20,6 +20,7 @@ export function useGhostBehavior(o: Opts) {
   opts.current = o
   const [walking, setWalking] = useState(false)
   const [facing, setFacing] = useState<1 | -1>(1)
+  const [dragging, setDragging] = useState(false)
   const [forced, setForced] = useState<VisualMood | null>(null)
   const forcedTimer = useRef<number | undefined>(undefined)
   const bounds = useRef<Bounds | null>(null)
@@ -35,7 +36,7 @@ export function useGhostBehavior(o: Opts) {
   const lastPart = useRef<'head' | 'body'>('body')
   const gate = useRef(createClickGate({
     delayMs: CLICK_GATE_MS,
-    onSingle: () => { flash('surprised', 900); opts.current.onClickPart(lastPart.current) },
+    onSingle: () => { flash(lastPart.current === 'head' ? 'happy' : 'surprised', lastPart.current === 'head' ? 1500 : 900); opts.current.onClickPart(lastPart.current) },
     onDouble: () => window.api.openShelf()
   }))
 
@@ -86,7 +87,7 @@ export function useGhostBehavior(o: Opts) {
     const d = drag.current
     if (d) {
       const dx = e.screenX - d.sx, dy = e.screenY - d.sy
-      if (!d.moved && Math.hypot(dx, dy) > 5) d.moved = true
+      if (!d.moved && Math.hypot(dx, dy) > 5) { d.moved = true; setDragging(true) }
       if (d.moved && bounds.current) {
         bounds.current.x = d.wx + dx
         bounds.current.y = d.wy + dy
@@ -124,10 +125,22 @@ export function useGhostBehavior(o: Opts) {
       let y = b.y
       // 중력: 바닥 근처에 놓았을 때만 바닥에 앉힘. 높이 놓으면 그 자리에 둠
       const ground = b.work.y + b.work.h - b.h
+      setDragging(false)
+      const startY = y
       if (opts.current.gravity && y > ground - GRAVITY_SNAP_PX) y = ground
       b.y = y
-      window.api.moveWindow(Math.round(b.x), Math.round(y))
       window.api.savePosition(Math.round(b.x), Math.round(y))
+      if (y === startY) window.api.moveWindow(Math.round(b.x), Math.round(y))
+      else {
+        // 낙하: ease-in(가속)으로 바닥까지
+        const t0 = performance.now()
+        const step = (now: number): void => {
+          const k = Math.min(1, (now - t0) / FALL_MS)
+          window.api.moveWindow(Math.round(b.x), Math.round(startY + (y - startY) * k * k))
+          if (k < 1) requestAnimationFrame(step)
+        }
+        requestAnimationFrame(step)
+      }
     } else {
       const r = el.getBoundingClientRect()
       lastPart.current = e.clientY - r.top < r.height * 0.45 ? 'head' : 'body'
@@ -142,6 +155,6 @@ export function useGhostBehavior(o: Opts) {
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); window.api.showContextMenu() }
   }
   const base: VisualMood = o.sleeping ? 'sleep' : walking ? 'walk' : 'idle'
-  const mood: VisualMood = forced && !o.sleeping ? forced : base
+  const mood: VisualMood = dragging && !o.sleeping ? 'surprised' : forced && !o.sleeping ? forced : base
   return { mood, facing, handlers, flash }
 }

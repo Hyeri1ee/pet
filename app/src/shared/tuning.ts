@@ -7,3 +7,4 @@ export const MIXED_SPREAD = 3 // 키워드 점수 차가 이 값 이상이면 �
 export const BYE_SHOW_MS = 2200 // 종료 인사 말풍선·표정 표시 시간
 export const QUIT_DELAY_MS = 2400 // 종료 인사 후 실제 종료까지 지연(BYE_SHOW_MS보다 길어야 함)
 export const CLICK_GATE_MS = 250 // F2 더블클릭 판정 대기 시간
+export const FALL_MS = 350 // 드래그 후 바닥으로 떨어지는 시간(미정)

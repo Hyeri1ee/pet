@@ -10,7 +10,7 @@ describe('dialogue', () => {
   it('name substitution', () => { expect(createSpeaker().say('firstRun', { name: '몽이' })).toContain('몽이') })
   it('no immediate repeat', () => {
     const sp = createSpeaker({ rng: () => 0 })
-    const a = sp.say('click', { name: 'x' }), b = sp.say('click', { name: 'x' }), c = sp.say('click', { name: 'x' })
+    const a = sp.say('pet', { name: 'x' }), b = sp.say('pet', { name: 'x' }), c = sp.say('pet', { name: 'x' })
     expect(new Set([a, b, c]).size).toBe(3)
   })
   it('always returns something', () => { const sp = createSpeaker(); for (let i = 0; i < 20; i++) expect(sp.say('pet', { name: 'x' })).toBeTruthy() })
