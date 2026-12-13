@@ -115,6 +115,9 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
     }
   }
 
+  // 닫기·나중에 할래: 기록 없이 카드만 닫고 ✉️ 아이콘은 남긴다 (입력 중이던 글은 유지)
+  const closeAsk = (): void => setPhase({ t: 'none' })
+
   const showIcon = phase.t === 'none' && (todayDue || eventDue)
 
   return (
@@ -124,13 +127,18 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
       )}
       {phase.t === 'ask' && (
         <Bubble>
+          <button className="close" aria-label="닫기" onClick={closeAsk}>✕</button>
+          <div className="title">오늘의 질문</div>
           <div className="q">{question}</div>
           {format === 'emoji' ? (
-            <div className="choices">
-              {BUTTON_ORDER.map((n) => (
-                <button key={n} className="choice" title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => pickEmoji(n)}>{EMOJIS[n - 1]}</button>
-              ))}
-            </div>
+            <>
+              <div className="choices">
+                {BUTTON_ORDER.map((n) => (
+                  <button key={n} className="choice" title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => pickEmoji(n)}>{EMOJIS[n - 1]}</button>
+                ))}
+              </div>
+              <div className="caption"><span>{LEVEL_LABELS[5]}</span><span>{LEVEL_LABELS[1]}</span></div>
+            </>
           ) : (
             <div className="row">
               <input
@@ -141,6 +149,7 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
               <button disabled={!text.trim()} onClick={() => void sendOneLine()}>보내기</button>
             </div>
           )}
+          <button className="later" onClick={closeAsk}>나중에 할래</button>
         </Bubble>
       )}
       {phase.t === 'making' && <Bubble>구슬을 만들고 있어!</Bubble>}

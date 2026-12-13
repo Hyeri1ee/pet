@@ -29,6 +29,10 @@ body { background: transparent !important; }
 .bubble { position: relative; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; max-width: 340px; min-width: 60px; text-align: center; font-size: 13px; line-height: 1.45; color: var(--ink); animation: pop .18s ease-out; white-space: pre-line; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
 .bubble .q { font-weight: 700; margin-bottom: 8px; }
+.bubble .title { font-size: 11px; color: #888; margin-bottom: 2px; }
+.bubble .close { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: #888; font-size: 12px; cursor: pointer; padding: 2px; }
+.bubble .caption { display: flex; justify-content: space-between; font-size: 10px; color: #888; margin-top: 4px; }
+.bubble .later { display: block; margin: 8px auto 0; border: 0; background: none; color: #888; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 0; }
 .choices { display: flex; gap: 8px; justify-content: center; }
 .choice { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
 .choice:hover, .choice.on { background: var(--ink); color: #fff; }

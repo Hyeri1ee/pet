@@ -33,7 +33,7 @@ export function App(): JSX.Element {
     gravity: settings?.gravity ?? true,
     busy,
     sleeping,
-    onClickPart: (part) => { if (!busy) { if (part === 'head') say('click', 2500); else say('click', 2500) } },
+    onClickPart: (part) => { if (!busy) { say(part === 'head' ? 'headClick' : 'click', 2500) } },
     onPet: () => { if (!busy) say('pet', 2500) }
   })
   const { flash } = beh
