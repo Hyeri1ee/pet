@@ -8,7 +8,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pack:mac": "electron-vite build && electron-builder --mac --arm64 --x64"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -23,9 +24,35 @@
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.3.0",
     "electron": "^33.0.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^2.3.0",
     "typescript": "^5.6.0",
     "vite": "^5.4.0",
     "vitest": "^2.1.0"
+  },
+  "build": {
+    "appId": "com.toegeun.ghost",
+    "productName": "ToegeunGhost",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg"
+      ],
+      "identity": null,
+      "extendInfo": {
+        "CFBundleDisplayName": "퇴근유령"
+      }
+    },
+    "dmg": {
+      "title": "ToegeunGhost"
+    },
+    "artifactName": "toegeun-ghost-${version}-${arch}.${ext}"
   }
 }
