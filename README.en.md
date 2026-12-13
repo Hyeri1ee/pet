@@ -12,9 +12,9 @@ Answer it and you earn that day's marble. Marbles pile up in this month's glass 
 
 ## Demo
 
-<video src="docs/assets/demo.mp4" controls muted loop width="640"></video>
+![Offwork Ghost demo](docs/assets/demo.gif)
 
-[Watch the video](docs/assets/demo.mp4) — the ghost wandering around a real desktop
+[Watch as mp4](docs/assets/demo.mp4) — the ghost wandering around a real desktop
 
 ## Quick Install
 

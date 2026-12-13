@@ -8,9 +8,9 @@
 
 ## 데모
 
-<video src="docs/assets/demo.mp4" controls muted loop width="640"></video>
+![퇴근 유령 데모](docs/assets/demo.gif)
 
-[영상 보기](docs/assets/demo.mp4) — 퇴근 유령이 바탕화면에서 돌아다니는 모습
+[mp4로 보기](docs/assets/demo.mp4) — 퇴근 유령이 바탕화면에서 돌아다니는 모습
 
 ## 빠른 설치
 
