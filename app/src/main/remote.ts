@@ -92,7 +92,16 @@ function recordFromRow(r: any): AnswerRecord {
 }
 
 // ── 시작: 익명 로그인 → (한 번) 로컬 기록 이전 → 서버 상태 가져오기 ──
-export async function initRemote(): Promise<void> {
+let ready: Promise<void> = Promise.resolve()
+/** 익명 로그인이 끝날 때까지 기다린다 (로그인 전 'anon' 권한으로 호출되어 거부되는 것을 막음). 실패해도 던지지 않는다. */
+export const whenRemoteReady = (): Promise<void> => ready.catch(() => undefined)
+
+export function initRemote(): Promise<void> {
+  ready = doInit()
+  return ready
+}
+
+async function doInit(): Promise<void> {
   if (!remoteEnabled) return
   sb = createClient(URL!, KEY!, {
     auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -167,6 +176,7 @@ const nowHm = (): string => {
 
 export async function fetchDue(): Promise<DuePlan> {
   const none: DuePlan = { today: null, short: null, long: null }
+  await whenRemoteReady()
   if (nowHm() < getState().settings.askTime) return none // 질문 받을 시간 전
   const { data, error } = await client().rpc('draw_daily_questions')
   if (error) throw error
@@ -186,6 +196,7 @@ export async function fetchDue(): Promise<DuePlan> {
 
 export async function submitRemote(p: SubmitPayload): Promise<AnswerRecord> {
   if (!p.deliveryId) throw new Error('deliveryId missing')
+  await whenRemoteReady()
   const { data, error } = await client().rpc('submit_answer', {
     p_delivery_id: p.deliveryId, p_raw_value: p.answer, p_level: p.level, p_keywords: p.keywords
   })
