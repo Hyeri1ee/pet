@@ -118,12 +118,23 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
   // 닫기·나중에 할래: 기록 없이 카드만 닫고 ✉️ 아이콘은 남긴다 (입력 중이던 글은 유지)
   const closeAsk = (): void => setPhase({ t: 'none' })
 
-  const showIcon = phase.t === 'none' && (todayDue || eventDue)
+  // 머리 위 아이콘: 오늘 → 단기 → 장기 순으로 앞에 나오고, 남은 개수만큼 겹쳐 쌓는다(최대 3장, 숫자는 실제 개수)
+  const pending = [
+    todayDue ? '✉️' : null,
+    due?.short?.due ? '📜' : null,
+    due?.long?.due ? '📖' : null
+  ].filter((x): x is string => !!x)
+  const showIcon = phase.t === 'none' && pending.length > 0
 
   return (
     <>
       {showIcon && (
-        <div className="letter" data-hit onClick={clickLetter} title="질문이 도착했어요" role="button">✉️</div>
+        <div className="letter" data-hit onClick={clickLetter} title="질문이 도착했어요" role="button">
+          {pending.length > 2 && <span className="layer l3" />}
+          {pending.length > 1 && <span className="layer l2" />}
+          <span className="front">{pending[0]}</span>
+          {pending.length > 1 && <span className="badge">{pending.length}</span>}
+        </div>
       )}
       {phase.t === 'ask' && (
         <Bubble>
