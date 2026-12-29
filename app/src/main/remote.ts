@@ -1,5 +1,6 @@
 // Supabase 연동 (메인 프로세스 전용). 화면은 window.api(IPC)로만 접근한다.
 // .env 의 MAIN_VITE_SUPABASE_URL / MAIN_VITE_SUPABASE_ANON_KEY 가 없으면 remoteEnabled=false → 로컬 모드.
+import { DEV_ALWAYS_NOTES } from '../shared/tuning'
 import { app } from 'electron'
 import { join } from 'path'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
@@ -14,7 +15,8 @@ import { getState, mutate } from './store'
 
 const URL = import.meta.env.MAIN_VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.MAIN_VITE_SUPABASE_ANON_KEY as string | undefined
-export const remoteEnabled = Boolean(URL && KEY)
+// 개발 버전은 서버가 정하는 출제 일정을 쓰지 않으므로 로컬 모드로 둔다
+export const remoteEnabled = !DEV_ALWAYS_NOTES && Boolean(URL && KEY)
 
 const DEFAULT_SHORTCUT = 'CommandOrControl+Alt+G'
 

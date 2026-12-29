@@ -100,3 +100,22 @@ describe('long (월 마지막 근무일)', () => {
     expect(computeDue(st({ records: [rec('2026-06-30', 'long')] }), d(30)).long?.due).toBe(false)
   })
 })
+
+describe('개발 버전: 쪽지 계속 주기', () => {
+  const sunday = new Date(2026, 11, 27, 3, 0) // 근무일도 아니고 질문 시각 전
+  const state = { settings: defaultSettings(), ghost: defaultGhost(), records: [] as AnswerRecord[] }
+
+  it('요일·시각·답한 기록과 상관없이 셋 다 나온다', () => {
+    const d = computeDue(state, sunday, true)
+    expect([d.today?.due, d.short?.due, d.long?.due]).toEqual([true, true, true])
+    expect(d.order).toEqual(['today', 'short', 'long'])
+  })
+
+  it('가장 오래전에 답한 것이 먼저 오고, 편지·일기 질문은 다음 것으로 넘어간다', () => {
+    const rec = (kind: AnswerRecord['kind'], createdAt: number) => ({ id: kind, date: '2026-12-27', kind, question: '', answer: '', keywords: [], level: 3 as const, createdAt })
+    const ghost = applyAnswer(defaultGhost(), { kind: 'long', question: '', answer: '', keywords: [], level: 3, index: 0 }, sunday)
+    const d = computeDue({ ...state, ghost, records: [rec('today', 1), rec('short', 2)] }, sunday, true)
+    expect(d.order).toEqual(['long', 'today', 'short'])
+    expect(d.long?.index).toBe(1)
+  })
+})

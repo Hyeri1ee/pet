@@ -137,16 +137,16 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal, setExpect 
   }), [])
 
   const clickLetter = (): void => {
-    if (todayDue) setPhase({ t: 'ask' })
-    else if (due?.short?.due) window.api.openRecord('short')
-    else if (due?.long?.due) window.api.openRecord('long')
+    const next = pending[0]
+    if (next === 'today') setPhase({ t: 'ask' })
+    else if (next) window.api.openRecord(next)
   }
 
   // 닫기·나중에 할래: 기록 없이 카드만 닫고 ✉️ 아이콘은 남긴다 (입력 중이던 글은 유지)
   const closeAsk = (): void => setPhase({ t: 'none' })
 
   // 머리 위 아이콘: 오늘 → 편지 → 일기 순, 2개 이상이면 빨간 숫자
-  const pending = ([todayDue && 'today', due?.short?.due && 'short', due?.long?.due && 'long'].filter(Boolean)) as ('today' | 'short' | 'long')[]
+  const pending = (due?.order ?? (['today', 'short', 'long'] as const)).filter((k) => due?.[k]?.due)
   const showIcon = phase.t === 'none' && pending.length > 0
   useEffect(() => { setExpect(showIcon) }, [showIcon, setExpect])
 

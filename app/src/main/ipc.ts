@@ -12,7 +12,7 @@ import { showContextMenu } from './menu'
 import { remoteEnabled, fetchDue, submitRemote, extractRemote, followupRemote, pushSettings, pushName } from './remote'
 import { analyzeLocal, type DiaryTurn } from '../shared/diary'
 import { EMOJIS } from '../shared/level'
-import { IDLE_SLEEP_SEC, QUIT_DELAY_MS } from '../shared/tuning'
+import { DEV_ALWAYS_NOTES, IDLE_SLEEP_SEC, QUIT_DELAY_MS } from '../shared/tuning'
 
 let quitting = false
 export function gracefulQuit(): void {
@@ -55,7 +55,7 @@ function tick(): void {
   // 자정 지나면 만료 처리
   if (today !== lastDate) {
     lastDate = today
-    if (!remoteEnabled) {
+    if (!remoteEnabled && !DEV_ALWAYS_NOTES) {
       mutate((s) => {
         // 어제의 마지막 시각 기준으로 봐야 '질문 시각이 지난 뒤 안 답한 것'이 잡힌다
         const lastNight = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59)
@@ -79,7 +79,7 @@ export function setupIpc(): void {
   const h = ipcMain.handle.bind(ipcMain)
   h('getState', () => getState())
   h('getDue', async () => {
-    if (!remoteEnabled) return computeDue(getState(), new Date())
+    if (!remoteEnabled) return computeDue(getState(), new Date(), DEV_ALWAYS_NOTES)
     try { return await fetchDue() } catch (e) { console.error('getDue failed', e); return { today: null, short: null, long: null } }
   })
   h('submitAnswer', async (_e, p: SubmitPayload): Promise<AnswerRecord> => {
@@ -186,7 +186,7 @@ export function notifyStartup(remoteReady: Promise<void> = Promise.resolve()): v
     setTimeout(async () => {
       await remoteReady // 서버 로그인·동기화가 끝난 뒤(실패해도 진행)
       let d
-      try { d = remoteEnabled ? await fetchDue() : computeDue(getState(), new Date()) } catch { d = null }
+      try { d = remoteEnabled ? await fetchDue() : computeDue(getState(), new Date(), DEV_ALWAYS_NOTES) } catch { d = null }
       if (d && (d.today?.due || d.short?.due || d.long?.due)) w.webContents.send('ask-time')
       w.webContents.send('command', 'speak-wake')
     }, 800)

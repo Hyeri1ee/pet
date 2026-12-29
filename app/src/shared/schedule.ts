@@ -1,4 +1,4 @@
-import type { AppState, DuePlan, EventState, GhostInfo, Settings, SubmitPayload, TodayFormat } from './types'
+import type { AppState, DuePlan, EventState, GhostInfo, Settings, SubmitPayload, TodayFormat, QuestionKind } from './types'
 import { LONG_QUESTIONS, SHORT_QUESTIONS, TODAY_EMOJI_Q, TODAY_ONELINE_Q } from './questions'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -71,7 +71,23 @@ function pickEvent(st: EventState, n: number) {
   return { index: st.nextIndex % n, isRetry: false }
 }
 
-export function computeDue(state: AppState, now: Date): DuePlan {
+/** 개발 버전용: 셋 다 항상 낸다. 가장 오래전에 답한 것부터, 편지·일기는 답할 때마다 다음 질문 */
+function alwaysDue(state: AppState): DuePlan {
+  const { ghost, records } = state
+  const format: TodayFormat = ghost.today.lastFormat === 'emoji' ? 'oneline' : 'emoji'
+  const s = ghost.short.nextIndex % SHORT_QUESTIONS.length
+  const l = ghost.long.nextIndex % LONG_QUESTIONS.length
+  const lastAnswered = (k: QuestionKind): number => Math.max(0, ...records.filter((r) => r.kind === k).map((r) => r.createdAt))
+  return {
+    today: { due: true, format, question: format === 'emoji' ? TODAY_EMOJI_Q : TODAY_ONELINE_Q },
+    short: { due: true, index: s, question: SHORT_QUESTIONS[s], isRetry: false },
+    long: { due: true, index: l, question: LONG_QUESTIONS[l], isRetry: false },
+    order: (['today', 'short', 'long'] as const).slice().sort((a, b) => lastAnswered(a) - lastAnswered(b))
+  }
+}
+
+export function computeDue(state: AppState, now: Date, always = false): DuePlan {
+  if (always) return alwaysDue(state)
   const { settings: set, ghost, records } = state
   const today = todayStr(now)
   const [hh, mm] = set.askTime.split(':').map(Number)

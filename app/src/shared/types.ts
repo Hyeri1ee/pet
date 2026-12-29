@@ -80,6 +80,7 @@ export interface AppState {
 
 /** 오늘 떠야 할 질문 */
 export interface DuePlan {
+  order?: QuestionKind[] // 머리 위 아이콘 순서(없으면 오늘 → 편지 → 일기)
   today: { due: boolean; format: TodayFormat; question: string; deliveryId?: string } | null
   short: { due: boolean; index: number; question: string; isRetry: boolean; deliveryId?: string } | null
   long: { due: boolean; index: number; question: string; isRetry: boolean; deliveryId?: string } | null

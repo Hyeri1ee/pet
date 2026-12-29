@@ -171,7 +171,7 @@ function Month({ records, month, onDay }: { records: AnswerRecord[]; month: Date
             <button key={date} className={'day' + (date > today ? ' future' : '') + (date === today ? ' today' : '')} disabled={!balls.length} onClick={() => onDay(date)}>
               <span>{i + 1}</span>
               <span className="balls">
-                {balls.map((b) => <Orb key={b.id} size={balls.length > 1 ? 15 : 24} level={b.level} variant={b.kind} title={b.question} />)}
+                {balls.slice(-4).map((b) => <Orb key={b.id} size={balls.length > 1 ? 15 : 24} level={b.level} variant={b.kind} title={b.question} />)}
                 {!balls.length && date <= today && <Orb size={22} />}
               </span>
             </button>
