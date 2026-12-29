@@ -1,28 +1,18 @@
-/* Figma 플로팅 창: 너비 480, 안쪽 여백 26, 본문 429. 색·그림은 피그마 토큰을 받으면 교체 */
-#root { display: flex; flex-direction: column; justify-content: flex-end; }
-.panel { max-height: 100%; overflow: auto; margin: 0; padding: 26px; background: #fff; border: 3px solid #111; border-radius: 20px; }
-.panel-top { display: flex; justify-content: space-between; align-items: flex-start; -webkit-app-region: drag; }
-.panel-title { font-size: 16px; font-weight: 800; }
-.close { -webkit-app-region: no-drag; width: 40px; height: 40px; border: 0; background: none; font-size: 16px; }
-.q { font-size: 16px; font-weight: 700; margin: 12px 0 20px; line-height: 1.45; }
-.slide { display: flex; flex-direction: column; gap: 10px; }
-.picked { text-align: center; font-size: 18px; font-weight: 800; }
-.slide input[type='range'] { width: 100%; accent-color: #111; }
-.ends { display: flex; justify-content: space-between; color: #777; font-size: 12px; }
-.cards { display: flex; gap: 6px; }
-.card { flex: 1; min-width: 0; height: 116px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 6px 4px; border: 2px solid #111; border-radius: 16px; background: #fff; font-size: 12px; font-weight: 700; word-break: keep-all; }
-.card:hover, .card:focus-visible { background: #f1f1f1; }
-.art { font-size: 30px; line-height: 1; }
-.actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 18px; min-height: 40px; }
-.defer { border: 0; background: none; color: #777; padding: 8px 12px; }
-.error { color: #c0262d; font-size: 12px; }
-.talk { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+/* 편지·일기 창: Figma 플로팅 창(너비 480) */
+#root { display: flex; flex-direction: column; justify-content: flex-end; padding: 10px 10px 18px; }
+#root > .panel { max-height: 100%; overflow: auto; }
+.slide { display: flex; flex-direction: column; gap: 6px; }
+.picked { text-align: center; font-size: 17px; font-weight: 800; }
+.ends { display: flex; justify-content: space-between; color: var(--sub); font-size: 12px; }
+.error { color: var(--red); font-size: 12px; }
+.talk { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .theirs { display: flex; gap: 8px; align-items: flex-start; }
-.face { font-size: 28px; line-height: 1.1; }
-.theirs-bubble { border: 2px solid #111; border-radius: 16px; padding: 9px 14px; font-weight: 700; max-width: 340px; }
-.mine { align-self: flex-end; border-radius: 16px; padding: 9px 14px; max-width: 385px; }
-.mine.sent { background: #ececec; }
-.mine.writing { align-self: stretch; margin-left: 44px; border: 2px solid #111; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
-.mine textarea { border: 0; outline: none; resize: none; font: inherit; user-select: text; }
-.mine.writing .btn-primary { align-self: flex-end; }
+.theirs-bubble { background: var(--tile); border-radius: 4px 16px 16px 16px; padding: 10px 14px; font-weight: 800; max-width: 340px; }
+.theirs-bubble small { display: block; font-weight: 500; color: var(--sub); margin-top: 2px; }
+.mine { align-self: flex-end; border-radius: 16px 4px 16px 16px; padding: 10px 14px; max-width: 385px; }
+.mine.sent { background: var(--fill); }
+.mine.writing { align-self: stretch; margin-left: 44px; border: 1.5px solid var(--ink); background: var(--tile); border-radius: 16px; display: flex; flex-direction: column; gap: 8px; }
+.mine textarea { border: 0; outline: none; resize: none; background: transparent; font: inherit; user-select: text; }
+.compose { display: flex; justify-content: space-between; align-items: center; color: var(--sub); font-size: 12px; }
+.compose .btn-primary { padding: 8px 14px; }
 .marble { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; }

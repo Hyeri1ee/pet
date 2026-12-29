@@ -105,6 +105,8 @@ export interface KeywordResult {
 export type GhostMood = 'idle' | 'walk' | 'sleep' | 'happy' | 'surprised' | 'eat'
 
 /** preload가 window.api 로 노출하는 전체 인터페이스 */
+export type HubTab = 'alerts' | 'shelf' | 'settings'
+
 export interface Api {
   getState(): Promise<AppState>
   onState(cb: (s: AppState) => void): () => void
@@ -126,6 +128,10 @@ export interface Api {
   openShelf(): void
   openSettings(): void
   openName(): void
+  openAlerts(): void
+  answerToday(): void
+  onOpenToday(cb: () => void): () => void
+  onTab(cb: (tab: HubTab) => void): () => void
   closeSelf(): void
   quit(): void
   hideGhost(ms: number | null): void // null = 다시 켤 때까지
@@ -149,10 +155,11 @@ declare global {
 }
 
 export const LEVEL_COLORS: Record<Level, string> = {
-  5: '#2EB872', // 매우 좋음 초록
-  4: '#9BD53B', // 좋음 연두
-  3: '#F5D33A', // 보통 노랑
-  2: '#F59A3A', // 나쁨 주황
-  1: '#E5484D' // 매우 나쁨 빨강
+  5: '#3D8FF0', // 매우 좋음 파랑
+  4: '#3EBB57', // 좋음 초록
+  3: '#FFCA2C', // 보통 노랑
+  2: '#FB8A2E', // 나쁨 주황
+  1: '#EB4651' // 매우 나쁨 빨강
 }
+export const LEVEL_STROKES: Record<Level, string> = { 5: '#1A4E9E', 4: '#1C6E33', 3: '#9C6A0C', 2: '#9E430F', 1: '#8E1F2A' }
 export const LEVEL_LABELS: Record<Level, string> = { 5: '매우 좋음', 4: '좋음', 3: '보통', 2: '나쁨', 1: '매우 나쁨' }

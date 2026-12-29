@@ -5,7 +5,8 @@ import { DIARY_MAX_CHARS, degreeAnswer, diaryLevel, nextTurn, type DiaryTurn, ty
 import { todayStr } from '../../shared/schedule'
 import { LEVEL_LABELS, type DuePlan, type Level } from '../../shared/types'
 import { Orb } from '../shared-ui/Orb'
-import { OptionArt } from './art'
+import { Icon, NoteIcon, OptionArt } from './art'
+import { GhostFace } from '../ghost/Ghost'
 
 type Kind = 'short' | 'long'
 type Item = NonNullable<DuePlan['short']>
@@ -33,10 +34,10 @@ export function App(): JSX.Element {
     <div className="panel">
       <header className="panel-top">
         <div>
-          <div className="panel-title">{TITLE[kind]}</div>
+          <div className="kicker"><NoteIcon kind={kind} />{TITLE[kind]}</div>
           {item?.isRetry && <div className="muted">{kind === 'short' ? '지난주' : '지난달'}에 못 한 질문 · 한 번 더</div>}
         </div>
-        <button className="close" aria-label="닫기" disabled={saving} onClick={() => window.api.closeSelf()}>✕</button>
+        <button className="close" aria-label="닫기" disabled={saving} onClick={() => window.api.closeSelf()}><Icon name="x" /></button>
       </header>
       {item === null && <p className="q">지금은 답할 질문이 없어요</p>}
       {expired && <p className="q">자정이 지나 이 질문은 사라졌어요. 다음에 다시 만나요.</p>}
@@ -95,6 +96,7 @@ function LetterCard({ item, onSaving }: CardProps): JSX.Element {
           <output className="picked">{picked}</output>
           <input
             type="range" aria-label={letter.text}
+            style={{ '--pct': `${battery ? value : (value - 1) * 25}%` } as React.CSSProperties}
             min={battery ? 0 : 1} max={battery ? 100 : 5} step={battery ? 5 : 1}
             value={value} onChange={(e) => setValue(Number(e.target.value))}
           />
@@ -104,7 +106,7 @@ function LetterCard({ item, onSaving }: CardProps): JSX.Element {
         <div className="cards">
           {letter.options.map((o, i) => (
             <button key={o.label} className="card" disabled={busy} onClick={() => void submit(o.label, o.level)}>
-              <OptionArt format={letter.format} index={i} />
+              <OptionArt letter={letter} index={i} />
               <span>{o.label}</span>
             </button>
           ))}
@@ -204,23 +206,26 @@ function DiaryCard({ item, onSaving }: CardProps): JSX.Element {
               <Ghostly text="음…" />
             ) : (
               <>
-                <Ghostly text={pending.text} />
+                <Ghostly text={pending.text} hint={turns.length === 0 ? '짧게 적어도 돼. 한두 개만 더 물어볼게' : turns.length === 2 ? '마지막 질문이야' : undefined} />
                 <div className="mine writing">
                   {isDegree ? (
                     <div className="slide">
                       <output className="picked">{degreeAnswer(degree)}</output>
-                      <input type="range" aria-label={pending.text} min={0} max={100} step={5} value={degree} onChange={(e) => setDegree(Number(e.target.value))} />
+                      <input type="range" aria-label={pending.text} min={0} max={100} step={5} value={degree} style={{ '--pct': `${degree}%` } as React.CSSProperties} onChange={(e) => setDegree(Number(e.target.value))} />
                     </div>
                   ) : (
                     <textarea
-                      autoFocus rows={2} maxLength={DIARY_MAX_CHARS} value={text} aria-label={pending.text} placeholder="짧게 적어도 좋아"
+                      autoFocus rows={2} maxLength={DIARY_MAX_CHARS} value={text} aria-label={pending.text} placeholder="떠오르는 대로 적어줘"
                       onChange={(e) => setText(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void answer() }
                       }}
                     />
                   )}
-                  <button className="btn-primary" disabled={!isDegree && !text.trim()} onClick={() => void answer()}>답하기</button>
+                  <div className="compose">
+                    <span>{isDegree ? '' : `${text.length} / ${DIARY_MAX_CHARS}`}</span>
+                    <button className="btn-primary" disabled={!isDegree && !text.trim()} onClick={() => void answer()}>답하기</button>
+                  </div>
                 </div>
               </>
             )}
@@ -244,11 +249,11 @@ function DiaryCard({ item, onSaving }: CardProps): JSX.Element {
   )
 }
 
-function Ghostly({ text }: { text: string }): JSX.Element {
+function Ghostly({ text, hint }: { text: string; hint?: string }): JSX.Element {
   return (
     <div className="theirs">
-      <span className="face" aria-hidden>👻</span>
-      <div className="theirs-bubble">{text}</div>
+      <GhostFace />
+      <div className="theirs-bubble">{text}{hint && <small>{hint}</small>}</div>
     </div>
   )
 }

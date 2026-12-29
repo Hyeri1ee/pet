@@ -1,4 +1,4 @@
-import { LEVEL_COLORS } from '../../shared/types'
+import { LEVEL_COLORS, LEVEL_STROKES } from '../../shared/types'
 import type { Level } from '../../shared/types'
 
 export type OrbVariant = 'today' | 'short' | 'long'
@@ -10,16 +10,23 @@ interface Props {
   title?: string
 }
 
-/** 흑백 외곽선 구슬. 단기·장기(특별한 구슬)는 ✦ 장식이 붙는다 */
+/** Figma Marble: 오늘 = 유리구슬, 편지 = 물결 무늬, 일기 = 반짝이는 큰 젤리 */
 export function Orb({ level, size = 24, variant = 'today', title }: Props): JSX.Element {
-  const fill = level ? LEVEL_COLORS[level] : '#fff'
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: 'none' }}>
       {title ? <title>{title}</title> : null}
-      <circle cx="12" cy="12" r="10" fill={fill} stroke="#111" strokeWidth="2" />
-      <ellipse cx="9" cy="9" rx="2.2" ry="1.6" fill="#fff" opacity=".7" />
-      {variant !== 'today' && (
-        <path d="M20 1 L21.2 4 L24 5 L21.2 6 L20 9 L18.8 6 L16 5 L18.8 4 Z" fill="#fff" stroke="#111" strokeWidth="1" />
+      {level ? (
+        <>
+          <circle cx="12" cy="12" r="10.5" fill={LEVEL_COLORS[level]} stroke={LEVEL_STROKES[level]} strokeWidth="1.6" />
+          <path d="M3.5 14.5a9 9 0 0 0 17 0c-3 3-14 3-17 0z" fill="#fff" opacity=".35" />
+          {variant !== 'today' && (
+            <path d="M3 13q2.2-3 4.500 0t4.500 0 4.500 0 4.500 0c-.5 5-4.500 8.500-9 8.500S3.500 18 3 13z" fill="#fff" opacity=".55" />
+          )}
+          <ellipse cx="8.5" cy="7.5" rx="3.2" ry="2" fill="#fff" opacity=".75" transform="rotate(-30 8.5 7.5)" />
+          {variant === 'long' && <path d="M16.500 4.500l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="#fff" />}
+        </>
+      ) : (
+        <circle cx="12" cy="12" r="10" fill="none" stroke="#C4C4C4" strokeWidth="1.4" strokeDasharray="3 2.6" />
       )}
     </svg>
   )

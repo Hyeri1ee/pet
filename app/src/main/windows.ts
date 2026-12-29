@@ -1,16 +1,17 @@
 import { app, BrowserWindow, screen, shell } from 'electron'
 import { join } from 'path'
 import { getState, mutate } from './store'
+import type { HubTab } from '../shared/types'
 
 export const GHOST_W = 480
-export const GHOST_H = 420
+export const GHOST_H = 500
 // 유령 몸통 기준 제한: 창은 화면 밖으로 나가도 몸통은 화면 안 어디든 갈 수 있게 한다.
-// (실측: normal 기준 몸통 100x110, 창 안에서 가로 중앙, 바닥은 창 위 414px 지점)
-const SCALE = { small: 0.8, normal: 1, large: 1.3 }
-const BODY_BOTTOM = 414 // 창 위쪽 끝 ~ 몸통 바닥
+// (normal 기준 몸통 140x140, 창 안에서 가로 중앙, 바닥은 창 위 494px 지점)
+const SCALE = { small: 136 / 168, normal: 1, large: 200 / 168 }
+const BODY_BOTTOM = 494 // 창 위쪽 끝 ~ 몸통 바닥
 function body(): { halfW: number; topGap: number } {
   const k = SCALE[getState().settings.size] ?? 1
-  return { halfW: 50 * k, topGap: BODY_BOTTOM - 110 * k }
+  return { halfW: 70 * k, topGap: BODY_BOTTOM - 140 * k }
 }
 
 let ghostWin: BrowserWindow | null = null
@@ -108,7 +109,7 @@ function placeBesideGhost(w: number, h: number): { x: number; y: number } | null
   const b = g.getBounds()
   const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea
   const cx = b.x + b.width / 2
-  const half = 60 // 유령 몸통 반폭 + 여백
+  const half = 90 // 유령 몸통 반폭 + 여백
   let x = cx - half - w
   if (x < wa.x) x = cx + half
   x = Math.min(Math.max(x, wa.x), wa.x + wa.width - w)
@@ -154,8 +155,18 @@ function openSub(key: string, page: string, opts: { width: number; height: numbe
   subWins[key] = win
 }
 
-export const openShelf = (): void => openSub('shelf', 'shelf', { width: 640, height: 520, title: '퇴근 유령 - 선반' })
-export const openSettings = (): void => openSub('settings', 'settings', { width: 480, height: 560, title: '퇴근 유령 - 설정' })
+/** 알림·선반·설정 통합 창. 이미 열려 있으면 탭만 바꾼다 */
+function openHub(tab: HubTab): void {
+  const ex = subWins.hub
+  if (ex && !ex.isDestroyed()) ex.webContents.send('tab', tab)
+  const g = getGhostWindow()
+  const display = g ? screen.getDisplayMatching(g.getBounds()) : screen.getPrimaryDisplay()
+  const height = Math.min(680, display.workArea.height)
+  openSub('hub', 'shelf', { width: 500, height, title: '퇴근유령' }, tab)
+}
+export const openAlerts = (): void => openHub('alerts')
+export const openShelf = (): void => openHub('shelf')
+export const openSettings = (): void => openHub('settings')
 export function openRecord(kind: 'short' | 'long'): void {
   const ex = subWins.record
   if (ex && !ex.isDestroyed()) {
@@ -164,7 +175,7 @@ export function openRecord(kind: 'short' | 'long'): void {
   }
   openSub('record', 'record', { width: 480, height: 520, title: kind === 'short' ? '이번 주의 편지' : '이번 달의 일기' }, kind)
 }
-export const openName = (): void => openSub('name', 'name', { width: 360, height: 240, title: '이름 짓기' })
+export const openName = (): void => openSub('name', 'name', { width: 360, height: 230, title: '이름 짓기' })
 
 export function showGhost(): void {
   mutate((s) => {

@@ -6,7 +6,7 @@ import { extractKeywords } from '../shared/keywords'
 import { getState, mutate, saveState, onChange } from './store'
 import {
   getGhostWindow, getBounds, moveGhost, savePosition, openShelf, openSettings, openName,
-  hideGhost, showGhost, isHidden, openRecord
+  hideGhost, showGhost, isHidden, openRecord, openAlerts
 } from './windows'
 import { showContextMenu } from './menu'
 import { remoteEnabled, fetchDue, submitRemote, extractRemote, followupRemote, pushSettings, pushName } from './remote'
@@ -130,6 +130,13 @@ export function setupIpc(): void {
 
   const on = ipcMain.on.bind(ipcMain)
   on('openShelf', () => openShelf())
+  on('openAlerts', () => openAlerts())
+  // 알림 탭의 [답하기]: 통합 창을 닫고 유령이 오늘의 쪽지를 묻는다
+  on('answerToday', (e) => {
+    BrowserWindow.fromWebContents(e.sender)?.close()
+    showGhost()
+    sendGhost('open-today')
+  })
   on('openSettings', () => openSettings())
   on('openName', () => openName())
   on('openRecord', (_e, kind: 'short' | 'long') => openRecord(kind))

@@ -2,20 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../shared/types'
 import { Bubble } from './Bubble'
 import { Ghost } from './Ghost'
-import { OrbSvg } from './OrbInsert'
+import { Orb } from '../shared-ui/Orb'
 import { QuestionFlow } from './QuestionFlow'
 import { useGhostBehavior } from './useGhostBehavior'
 import { useTalk } from './useTalk'
 import { BYE_SHOW_MS } from '../../shared/tuning'
+import type { Level } from '../../shared/types'
 
-const SCALE = { small: 0.8, normal: 1, large: 1.3 }
+const SCALE = { small: 136 / 168, normal: 1, large: 200 / 168 }
 
 export function App(): JSX.Element {
   const [state, setState] = useState<AppState | null>(null)
   const [sleeping, setSleeping] = useState(false)
   const [busy, setBusy] = useState(false)
   const [offset, setOffset] = useState(0)
-  const [held, setHeld] = useState<string | null>(null)
+  const [held, setHeld] = useState<Level | null>(null)
+  const [expect, setExpect] = useState(false)
   const [askSignal, setAskSignal] = useState(0)
   const settings = state?.settings ?? null
   const name = state?.ghost.name ?? '유령'
@@ -73,18 +75,18 @@ export function App(): JSX.Element {
   }, [])
 
   const onBusy = useCallback((b: boolean) => setBusy(b), [])
-  const size = 100 * SCALE[settings?.size ?? 'normal']
+  const size = 168 * SCALE[settings?.size ?? 'normal']
   const opacity = settings?.opacity ?? 1
 
   return (
     <div className="stage" style={{ opacity }}>
-      <QuestionFlow onBusy={onBusy} setOffset={setOffset} setHeld={setHeld} askSignal={askSignal} />
+      <QuestionFlow onBusy={onBusy} setOffset={setOffset} setHeld={setHeld} askSignal={askSignal} setExpect={setExpect} />
       {talk.text && !busy && <Bubble>{talk.text}</Bubble>}
       <div className="mover" style={{ transform: `translateX(${offset}px)` }}>
         <div data-hit {...beh.handlers}>
-          <Ghost mood={beh.mood} size={size} facing={beh.facing}>
+          <Ghost mood={beh.mood} size={size} facing={beh.facing} expect={expect}>
             {held && (
-              <div className="held orb-pop"><OrbSvg color={held} size={24} /></div>
+              <div className="held orb-pop"><Orb level={held} size={28} /></div>
             )}
           </Ghost>
         </div>
