@@ -1,6 +1,5 @@
 // Supabase 연동 (메인 프로세스 전용). 화면은 window.api(IPC)로만 접근한다.
-// .env 의 MAIN_VITE_SUPABASE_URL / MAIN_VITE_SUPABASE_ANON_KEY 가 없으면 remoteEnabled=false → 로컬 모드.
-import { DEV_ALWAYS_NOTES } from '../shared/tuning'
+// .env 의 MAIN_VITE_SUPABASE_URL / MAIN_VITE_SUPABASE_ANON_KEY 가 없거나 개발 버전이면 로컬 모드.
 import { app } from 'electron'
 import { join } from 'path'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
@@ -15,8 +14,8 @@ import { getState, mutate } from './store'
 
 const URL = import.meta.env.MAIN_VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.MAIN_VITE_SUPABASE_ANON_KEY as string | undefined
-// 개발 버전은 서버가 정하는 출제 일정을 쓰지 않으므로 로컬 모드로 둔다
-export const remoteEnabled = !DEV_ALWAYS_NOTES && Boolean(URL && KEY)
+// 개발 버전은 서버가 정하는 출제 일정을 쓰지 않으므로 그동안은 로컬 모드
+export const remoteOn = (): boolean => Boolean(URL && KEY) && !getState().settings.devMode
 
 const DEFAULT_SHORTCUT = 'CommandOrControl+Alt+G'
 
@@ -101,14 +100,15 @@ let ready: Promise<void> = Promise.resolve()
 /** 익명 로그인이 끝날 때까지 기다린다 (로그인 전 'anon' 권한으로 호출되어 거부되는 것을 막음). 실패해도 던지지 않는다. */
 export const whenRemoteReady = (): Promise<void> => ready.catch(() => undefined)
 
-export function initRemote(): Promise<void> {
-  ready = doInit()
+/** pushLocal: 앱을 켠 채 개발 버전을 끈 경우, 그동안 바꾼 설정·이름을 서버에 먼저 올린다 */
+export function initRemote(pushLocal = false): Promise<void> {
+  ready = doInit(pushLocal)
   return ready
 }
 
-async function doInit(): Promise<void> {
-  if (!remoteEnabled) return
-  sb = createClient(URL!, KEY!, {
+async function doInit(pushLocal: boolean): Promise<void> {
+  if (!remoteOn()) return
+  sb ??= createClient(URL!, KEY!, {
     auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
     // Electron 메인(Node 20)에는 기본 WebSocket 이 없어 supabase-js 생성이 실패하므로 ws 를 넘긴다 (Realtime 은 쓰지 않음)
     realtime: { transport: WebSocket as never }
@@ -119,6 +119,11 @@ async function doInit(): Promise<void> {
     if (error) throw error
   }
   await migrateLegacy()
+  if (pushLocal) {
+    const { settings, ghost } = getState()
+    await writeRow('settings', settingsToRow(settings))
+    if (ghost.name) await writeRow('ghosts', { name: ghost.name })
+  }
   await pullState()
 }
 
@@ -158,6 +163,7 @@ export async function pullState(): Promise<void> {
   if (g.error) throw g.error
   if (a.error) throw a.error
   mutate((st) => {
+    if (st.settings.devMode) return // 받아오는 사이에 개발 버전을 켠 경우
     st.settings = settingsFromRow(s.data, st.settings)
     st.ghost.name = g.data.name ?? st.ghost.name
     st.records = (a.data as any[]).map((row) => {
@@ -252,20 +258,17 @@ export async function followupRemote(question: string, turns: DiaryTurn[]): Prom
 }
 
 // ── 쓰기 (실패해도 앱이 멈추지 않게 로그만) ──
+async function writeRow(table: 'settings' | 'ghosts', row: Record<string, unknown>): Promise<void> {
+  const { data: u } = await client().auth.getUser()
+  const { error } = await client().from(table).update(row).eq('user_id', u.user?.id ?? '')
+  if (error) console.error(`${table} push failed`, error.message)
+}
+
 export function pushSettings(patch: Partial<Settings>): void {
   const row = settingsToRow(patch)
-  if (!Object.keys(row).length) return
-  void (async () => {
-    const { data: u } = await client().auth.getUser()
-    const { error } = await client().from('settings').update(row).eq('user_id', u.user?.id ?? '')
-    if (error) console.error('settings push failed', error.message)
-  })()
+  if (Object.keys(row).length) void writeRow('settings', row)
 }
 
 export function pushName(name: string): void {
-  void (async () => {
-    const { data: u } = await client().auth.getUser()
-    const { error } = await client().from('ghosts').update({ name }).eq('user_id', u.user?.id ?? '')
-    if (error) console.error('name push failed', error.message)
-  })()
+  void writeRow('ghosts', { name })
 }

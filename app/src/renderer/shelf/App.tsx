@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LEVEL_LABELS } from '../../shared/types'
 import type { AnswerRecord, DuePlan, HubTab, Level } from '../../shared/types'
-import { DEV_ALWAYS_NOTES, KEYWORD_CHIPS } from '../../shared/tuning'
+import { KEYWORD_CHIPS } from '../../shared/tuning'
 import { sampleRecords } from '../../shared/stats'
 import { useAppState } from '../shared-ui/useAppState'
 import { Jar } from '../shared-ui/Jar'
@@ -29,7 +29,7 @@ export function App(): JSX.Element {
   }, [])
   useEffect(() => window.api.onTab(setTab), [])
   // 질문에 영향을 주는 값이 바뀔 때만 다시 받는다(슬라이더를 끌 때마다 부르지 않게, 저장 반영을 잠깐 기다림)
-  const dueKey = st ? `${st.records.length}|${st.settings.askTime}|${st.settings.workDays.join()}` : ''
+  const dueKey = st ? `${st.settings.devMode}|${st.records.length}|${st.settings.askTime}|${st.settings.workDays.join()}` : ''
   useEffect(() => {
     const id = window.setTimeout(refresh, 300)
     return () => window.clearTimeout(id)
@@ -60,7 +60,7 @@ export function App(): JSX.Element {
       </div>
       <div className="hub-body">
         {tab === 'alerts' && <Alerts items={alerts} />}
-        {tab === 'shelf' && st && <Shelf records={DEV_ALWAYS_NOTES ? [...sampleRecords(new Date(), st.records), ...st.records] : st.records} />}
+        {tab === 'shelf' && st && <Shelf records={st.settings.devMode ? [...sampleRecords(new Date(), st.records), ...st.records] : st.records} dev={st.settings.devMode} />}
         {tab === 'settings' && <SettingsTab />}
       </div>
     </div>
@@ -110,7 +110,7 @@ function toneOf(records: AnswerRecord[], keyword: string): Tone {
   return avg >= 3.5 ? 'good' : avg <= 2.5 ? 'bad' : 'neutral'
 }
 
-function Shelf({ records }: { records: AnswerRecord[] }): JSX.Element {
+function Shelf({ records, dev }: { records: AnswerRecord[]; dev: boolean }): JSX.Element {
   const now = new Date()
   const [period, setPeriod] = useState<'month' | 'year'>('month')
   const [cursor, setCursor] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
@@ -132,7 +132,7 @@ function Shelf({ records }: { records: AnswerRecord[] }): JSX.Element {
   const step = (n: number): void => setCursor(new Date(cursor.getFullYear() + (period === 'year' ? n : 0), cursor.getMonth() + (period === 'month' ? n : 0), 1))
   return (
     <>
-      {DEV_ALWAYS_NOTES && <p className="muted">개발버전: (예시) 구슬을 함께 보여줘요</p>}
+      {dev && <p className="muted">개발버전: (예시) 구슬을 함께 보여줘요</p>}
       <div className="seg small">
         {([['month', '한 달'], ['year', '1년']] as const).map(([v, l]) => (
           <button key={v} aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>

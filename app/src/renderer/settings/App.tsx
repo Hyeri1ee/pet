@@ -1,6 +1,5 @@
 // 통합 창의 '설정' 탭
 import type { Settings } from '../../shared/types'
-import { DEV_ALWAYS_NOTES } from '../../shared/tuning'
 import { useAppState } from '../shared-ui/useAppState'
 
 const DAYS = [
@@ -48,12 +47,14 @@ export function SettingsTab(): JSX.Element {
     <div className="settings">
       <h3>실행</h3>
       <div className="group">
-        {DEV_ALWAYS_NOTES ? (
-          <div className="row col">
-            <span>질문 받을 시간</span>
-            <span className="muted">현재는 개발버전이므로 계속 쪽지 나옴</span>
-          </div>
-        ) : (
+        <div className="row col">
+          <label className="row-top">
+            <span>개발 버전</span>
+            <input type="checkbox" role="switch" className="switch" checked={s.devMode} onChange={(e) => save({ devMode: e.target.checked })} />
+          </label>
+          <span className="muted">{s.devMode ? '현재는 개발버전이므로 계속 쪽지 나옴' : '정해 둔 요일과 시간에만 쪽지가 와요'}</span>
+        </div>
+        {!s.devMode && (
           <label className="row">
             <span>질문 받을 시간</span>
             <select value={s.askTime} onChange={(e) => save({ askTime: e.target.value })}>
@@ -68,7 +69,7 @@ export function SettingsTab(): JSX.Element {
               <button key={d} aria-pressed={s.workDays.includes(d)} onClick={() => toggle(d)}>{l}</button>
             ))}
           </div>
-          <span className="muted">{DEV_ALWAYS_NOTES ? '개발버전에서는 요일과 상관없이 나와요' : '근무 요일에만 질문이 와요'}</span>
+          <span className="muted">{s.devMode ? '개발버전에서는 요일과 상관없이 나와요' : '근무 요일에만 질문이 와요'}</span>
         </div>
         <Switch label="컴퓨터 켜면 자동 실행" on={s.autoLaunch} set={(v) => save({ autoLaunch: v })} />
       </div>

@@ -208,6 +208,10 @@ export function openRecord(kind: 'short' | 'long'): void {
   }
   openSub('record', 'record', { width: 480, height: 520, title: kind === 'short' ? '이번 주의 편지' : '이번 달의 일기' }, kind)
 }
+export function closeRecord(): void {
+  const w = subWins.record
+  if (w && !w.isDestroyed()) w.close()
+}
 export const openName = (): void => openSub('name', 'name', { width: 360, height: 230, title: '이름 짓기' })
 
 export function showGhost(): void {

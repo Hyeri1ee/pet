@@ -1,5 +1,6 @@
 import type { AppState, DuePlan, EventState, GhostInfo, Settings, SubmitPayload, TodayFormat, QuestionKind } from './types'
 import { LONG_QUESTIONS, SHORT_QUESTIONS, TODAY_EMOJI_Q, TODAY_ONELINE_Q } from './questions'
+import { DEV_MODE_DEFAULT } from './tuning'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export const todayStr = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -8,7 +9,7 @@ export function defaultSettings(): Settings {
   return {
     askTime: '16:00', workDays: [1, 2, 3, 4, 5], size: 'normal', opacity: 1, walk: true, gravity: true,
     talk: true, talkFrequency: 3, bubbleSeconds: 6, language: 'ko', autoLaunch: false,
-    hideShortcut: 'CommandOrControl+Alt+G'
+    hideShortcut: 'CommandOrControl+Alt+G', devMode: DEV_MODE_DEFAULT
   }
 }
 
@@ -148,4 +149,19 @@ export function applyMissed(ghost: GhostInfo, due: DuePlan, now: Date): GhostInf
   if (due.short?.due) g = { ...g, short: missEvent(g.short, SHORT_QUESTIONS.length, due.short, today) }
   if (due.long?.due) g = { ...g, long: missEvent(g.long, LONG_QUESTIONS.length, due.long, today) }
   return g
+}
+
+/** 개발 버전을 켜고 끌 때 기록과 진행 상태를 통째로 바꿔 끼운다. 이미 맞으면 아무것도 안 한다 */
+export function syncProfile(s: AppState): void {
+  const want = s.settings.devMode ? 'dev' : 'real'
+  if ((s.profile ?? 'real') === want) return
+  const { today, short, long, diaryDraft } = s.ghost
+  const current = { records: s.records, details: s.details, today, short, long, diaryDraft }
+  const fresh = defaultGhost()
+  const next = s.stash ?? { records: [], details: {}, today: fresh.today, short: fresh.short, long: fresh.long, diaryDraft: null }
+  s.records = next.records
+  s.details = next.details
+  s.ghost = { ...s.ghost, today: next.today, short: next.short, long: next.long, diaryDraft: next.diaryDraft }
+  s.stash = current
+  s.profile = want
 }

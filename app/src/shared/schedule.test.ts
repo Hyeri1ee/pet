@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeDue, applyAnswer, applyMissed, todayStr, defaultSettings, defaultGhost } from './schedule'
+import { computeDue, applyAnswer, applyMissed, todayStr, defaultSettings, defaultGhost, syncProfile } from './schedule'
 import type { AppState, AnswerRecord } from './types'
 import { TODAY_EMOJI_Q, TODAY_ONELINE_Q } from './questions'
 
@@ -117,5 +117,22 @@ describe('개발 버전: 쪽지 계속 주기', () => {
     const d = computeDue({ ...state, ghost, records: [rec('today', 1), rec('short', 2)] }, sunday, true)
     expect(d.order).toEqual(['long', 'today', 'short'])
     expect(d.long?.index).toBe(1)
+  })
+})
+
+describe('syncProfile: 개발 버전 전환', () => {
+  it('실제 기록은 따로 두었다가 끄면 그대로 돌아온다', () => {
+    const real = { id: 'r', date: '2026-12-28', kind: 'today' as const, question: '', answer: '', keywords: [], level: 3 as const, createdAt: 1 }
+    const state: AppState = { settings: { ...defaultSettings(), devMode: true }, ghost: { ...defaultGhost(), name: '뽀또' }, records: [real] }
+    syncProfile(state)
+    expect(state.records).toEqual([])
+    state.records.push({ ...real, id: 'dev' })
+    state.settings.devMode = false
+    syncProfile(state)
+    expect(state.records.map((r) => r.id)).toEqual(['r'])
+    expect(state.ghost.name).toBe('뽀또')
+    state.settings.devMode = true
+    syncProfile(state)
+    expect(state.records.map((r) => r.id)).toEqual(['dev'])
   })
 })

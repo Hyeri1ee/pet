@@ -50,6 +50,17 @@ export interface Settings {
   language: 'ko' | 'en'
   autoLaunch: boolean
   hideShortcut: string // 기본 'CommandOrControl+Alt+G'
+  devMode: boolean // 개발 버전: 쪽지 계속 주기 + 예시 구슬
+}
+
+/** 개발/실사용이 서로 섞이지 않게 따로 보관하는 값 */
+export interface ProfileData {
+  records: AnswerRecord[]
+  details?: Record<string, AnswerDetail>
+  today: GhostInfo['today']
+  short: EventState
+  long: EventState
+  diaryDraft?: DiaryDraft | null
 }
 
 /** 이벤트(단기/장기) 진행 상태 — 재출제 추적 */
@@ -76,6 +87,8 @@ export interface AppState {
   ghost: GhostInfo
   records: AnswerRecord[]
   details?: Record<string, AnswerDetail>
+  profile?: 'dev' | 'real' // 지금 records·ghost 가 어느 쪽인지(없으면 real)
+  stash?: ProfileData // 쓰지 않는 쪽
 }
 
 /** 오늘 떠야 할 질문 */
