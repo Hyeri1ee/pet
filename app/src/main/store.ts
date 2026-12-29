@@ -20,7 +20,8 @@ export function loadState(): AppState {
   state = {
     settings: { ...defaultSettings(), ...(raw.settings ?? {}) } as Settings,
     ghost: { ...defaultGhost(), ...(raw.ghost ?? {}) } as GhostInfo,
-    records: Array.isArray(raw.records) ? raw.records : []
+    records: Array.isArray(raw.records) ? raw.records : [],
+    details: raw.details ?? {}
   }
   return state
 }

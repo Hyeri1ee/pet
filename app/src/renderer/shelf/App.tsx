@@ -12,7 +12,7 @@ type View = { v: 'home' } | { v: 'jar'; ym: string } | { v: 'orb'; ym: string; d
 
 
 const variantOf = (k: AnswerRecord['kind']): 'today' | 'short' | 'long' => (k === 'today' ? 'today' : k)
-const KIND_LABEL = { today: '오늘의 질문', short: '단기지표', long: '장기지표' } as const
+const KIND_LABEL = { today: '오늘의 질문', short: '이번 주의 편지', long: '이번 달의 일기' } as const
 
 export function App(): JSX.Element {
   const st = useAppState()
@@ -203,7 +203,16 @@ function OrbDetail({ recs }: { recs: AnswerRecord[] }): JSX.Element {
             <span className="pill" style={{ marginLeft: 'auto' }}>{KIND_LABEL[r.kind]}</span>
           </div>
           <div className="muted">{r.question}</div>
-          <div style={{ fontWeight: 800, fontSize: 15, margin: '4px 0', userSelect: 'text' }}>"{r.answer}"</div>
+          {r.turns?.length ? (
+            r.turns.map((t, i) => (
+              <div key={i} style={{ margin: '4px 0', userSelect: 'text' }}>
+                {i > 0 && <div className="muted">{t.question}</div>}
+                <div style={{ fontWeight: 800, fontSize: 15 }}>"{t.answer}"</div>
+              </div>
+            ))
+          ) : (
+            <div style={{ fontWeight: 800, fontSize: 15, margin: '4px 0', userSelect: 'text' }}>"{r.answer}"</div>
+          )}
           {r.keywords.length > 0 && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {r.keywords.map((k) => <span key={k} className="pill">{k}</span>)}

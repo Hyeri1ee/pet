@@ -7,6 +7,9 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import WebSocket from 'ws'
 import type { AnswerRecord, DuePlan, KeywordResult, Level, QuestionKind, Settings, SubmitPayload } from '../shared/types'
 import { EMOJIS } from '../shared/level'
+import { diaryIndex, letterIndex } from '../shared/schedule'
+import { LONG_QUESTIONS, SHORT_QUESTIONS } from '../shared/questions'
+import { analyzeLocal, type DiaryAnalysis, type DiaryTurn } from '../shared/diary'
 import { getState, mutate } from './store'
 
 const URL = import.meta.env.MAIN_VITE_SUPABASE_URL as string | undefined
@@ -155,7 +158,11 @@ export async function pullState(): Promise<void> {
   mutate((st) => {
     st.settings = settingsFromRow(s.data, st.settings)
     st.ghost.name = g.data.name ?? st.ghost.name
-    st.records = (a.data as any[]).map(recordFromRow)
+    st.records = (a.data as any[]).map((row) => {
+      const rec = recordFromRow(row)
+      const detail = st.details?.[rec.id]
+      return detail ? { ...rec, ...detail } : rec
+    })
   })
 }
 
@@ -174,6 +181,13 @@ const nowHm = (): string => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+async function missedDeliveryDate(kind: string, currentId: string): Promise<Date | null> {
+  const { data } = await client().from('question_deliveries').select('delivered_at')
+    .eq('kind', kind).eq('status', 'pending').eq('is_reissue', false).neq('id', currentId)
+    .order('delivered_at', { ascending: false }).limit(1)
+  return data?.[0] ? new Date(data[0].delivered_at as string) : null
+}
+
 export async function fetchDue(): Promise<DuePlan> {
   const none: DuePlan = { today: null, short: null, long: null }
   await whenRemoteReady()
@@ -188,7 +202,14 @@ export async function fetchDue(): Promise<DuePlan> {
     if (d.kind === 'today') {
       plan.today = { due: true, format: q.answer_type === 'emoji' ? 'emoji' : 'oneline', question: q.body, deliveryId: d.id }
     } else if (d.kind === 'short' || d.kind === 'long') {
-      plan[d.kind as 'short' | 'long'] = { due: true, index: q.seq ?? 1, question: q.body, isRetry: d.is_reissue, deliveryId: d.id }
+      // 문구는 앱의 질문 목록에서 고른다(서버는 배달·재출제만 관리). 배달된 시각 기준이라 다시 열어도 같다
+      // 재출제는 못 답했던 원래 배달 날짜의 질문 (몇 주 지났을 수 있다)
+      const original = d.is_reissue ? await missedDeliveryDate(d.kind, d.id) : null
+      const at = original ?? new Date(d.delivered_at)
+      const fallback = d.is_reissue && !original
+      const index = d.kind === 'short' ? letterIndex(at, fallback) : diaryIndex(at, fallback)
+      const list = d.kind === 'short' ? SHORT_QUESTIONS : LONG_QUESTIONS
+      plan[d.kind as 'short' | 'long'] = { due: true, index, question: list[index], isRetry: d.is_reissue, deliveryId: d.id }
     }
   }
   return plan
@@ -201,6 +222,9 @@ export async function submitRemote(p: SubmitPayload): Promise<AnswerRecord> {
     p_delivery_id: p.deliveryId, p_raw_value: p.answer, p_level: p.level, p_keywords: p.keywords
   })
   if (error) throw error
+  mutate((s) => {
+    s.details = { ...s.details, [data.id]: { question: p.question, answer: p.answer, keywords: p.keywords, turns: p.turns } }
+  }, false)
   await pullState().catch((e) => console.error('pull after submit failed', e))
   return {
     id: data.id, date: data.answer_date, kind: p.kind, question: p.question, answer: p.answer,
@@ -212,6 +236,17 @@ export async function extractRemote(text: string): Promise<KeywordResult> {
   const { data, error } = await client().functions.invoke('extract-keywords', { body: { text } })
   if (error || !data || !Array.isArray(data.keywords)) throw error ?? new Error('bad response')
   return { keywords: data.keywords, level: data.level as Level }
+}
+
+/** 되묻기. 함수가 아직 배포되지 않았으면 기기 안 규칙으로, 그 밖의 실패는 호출한 쪽에서 대화를 끝낸다 */
+export async function followupRemote(question: string, turns: DiaryTurn[]): Promise<DiaryAnalysis> {
+  const { data, error } = await client().functions.invoke('diary-followup', { body: { question, turns }, timeout: 9000 })
+  if (error) {
+    if ((error as any).context?.status === 404) return analyzeLocal(turns.map((t) => t.answer))
+    throw error
+  }
+  if (!data || !Array.isArray(data.keywords)) throw new Error('bad response')
+  return data as DiaryAnalysis
 }
 
 // ── 쓰기 (실패해도 앱이 멈추지 않게 로그만) ──

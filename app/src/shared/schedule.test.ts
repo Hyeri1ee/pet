@@ -92,8 +92,9 @@ describe('long (월 마지막 근무일)', () => {
   it('missed -> retry next month', () => {
     const s = st()
     const g = applyMissed(s.ghost, computeDue(s, d(30)), d(30))
-    expect(g.long).toMatchObject({ retryIndex: 0, retryDone: false, nextIndex: 1 })
-    expect(computeDue(st({ ghost: g }), d(31, 17, 0, 6)).long).toMatchObject({ due: true, index: 0, isRetry: true })
+    // 일기 질문은 달에 묶인다: 6월(index 5)을 놓치면 7월에 6월 질문을 한 번 더
+    expect(g.long).toMatchObject({ retryIndex: 5, retryDone: false, nextIndex: 6 })
+    expect(computeDue(st({ ghost: g }), d(31, 17, 0, 6)).long).toMatchObject({ due: true, index: 5, isRetry: true })
   })
   it('already answered today', () => {
     expect(computeDue(st({ records: [rec('2026-06-30', 'long')] }), d(30)).long?.due).toBe(false)

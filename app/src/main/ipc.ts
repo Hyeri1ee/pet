@@ -6,10 +6,11 @@ import { extractKeywords } from '../shared/keywords'
 import { getState, mutate, saveState, onChange } from './store'
 import {
   getGhostWindow, getBounds, moveGhost, savePosition, openShelf, openSettings, openName,
-  hideGhost, showGhost, isHidden
+  hideGhost, showGhost, isHidden, openRecord
 } from './windows'
 import { showContextMenu } from './menu'
-import { remoteEnabled, fetchDue, submitRemote, extractRemote, pushSettings, pushName } from './remote'
+import { remoteEnabled, fetchDue, submitRemote, extractRemote, followupRemote, pushSettings, pushName } from './remote'
+import { analyzeLocal, type DiaryTurn } from '../shared/diary'
 import { EMOJIS } from '../shared/level'
 import { IDLE_SLEEP_SEC, QUIT_DELAY_MS } from '../shared/tuning'
 
@@ -56,7 +57,9 @@ function tick(): void {
     lastDate = today
     if (!remoteEnabled) {
       mutate((s) => {
-        s.ghost = applyMissed(s.ghost, computeDue(s, new Date(now.getTime() - 86400000)), now)
+        // 어제의 마지막 시각 기준으로 봐야 '질문 시각이 지난 뒤 안 답한 것'이 잡힌다
+        const lastNight = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59)
+        s.ghost = applyMissed(s.ghost, computeDue(s, lastNight), lastNight)
       })
     }
   }
@@ -88,7 +91,7 @@ export function setupIpc(): void {
     const now = new Date()
     const rec: AnswerRecord = {
       id: randomUUID(), date: todayStr(now), kind: p.kind, question: p.question,
-      answer: p.answer, keywords: p.keywords, level: p.level, createdAt: now.getTime()
+      answer: p.answer, keywords: p.keywords, level: p.level, createdAt: now.getTime(), turns: p.turns
     }
     mutate((s) => {
       s.records.push(rec)
@@ -97,6 +100,13 @@ export function setupIpc(): void {
     return rec
   })
   h('extractKeywords', (_e, t: string) => (remoteEnabled ? extractRemote(t) : extractKeywords(t)))
+  h('diaryFollowup', (_e, question: string, turns: DiaryTurn[]) =>
+    remoteEnabled ? followupRemote(question, turns) : analyzeLocal(turns.map((t) => t.answer)))
+  h('saveDiaryDraft', (_e, draft) => {
+    mutate((s) => {
+      s.ghost.diaryDraft = draft
+    }, false)
+  })
   h('updateSettings', (_e, patch: Partial<Settings>) => {
     const s = mutate((st) => {
       st.settings = { ...st.settings, ...patch }
@@ -122,6 +132,11 @@ export function setupIpc(): void {
   on('openShelf', () => openShelf())
   on('openSettings', () => openSettings())
   on('openName', () => openName())
+  on('openRecord', (_e, kind: 'short' | 'long') => openRecord(kind))
+  on('finishRecord', (e, level: number) => {
+    BrowserWindow.fromWebContents(e.sender)?.close()
+    sendGhost('orb', level)
+  })
   on('closeSelf', (e) => {
     const w = BrowserWindow.fromWebContents(e.sender)
     if (w && w !== getGhostWindow()) w.close()

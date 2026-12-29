@@ -16,11 +16,11 @@ function body(): { halfW: number; topGap: number } {
 let ghostWin: BrowserWindow | null = null
 const subWins: Record<string, BrowserWindow | null> = {}
 
-function load(win: BrowserWindow, page: string): void {
+function load(win: BrowserWindow, page: string, hash = ''): void {
   if (process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${page}.html`)
+    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${page}.html#${hash}`)
   } else {
-    win.loadFile(join(__dirname, `../renderer/${page}.html`))
+    win.loadFile(join(__dirname, `../renderer/${page}.html`), { hash })
   }
 }
 
@@ -116,7 +116,7 @@ function placeBesideGhost(w: number, h: number): { x: number; y: number } | null
   return { x: Math.round(x), y: Math.round(y) }
 }
 
-function openSub(key: string, page: string, opts: { width: number; height: number; title: string }): void {
+function openSub(key: string, page: string, opts: { width: number; height: number; title: string }, hash = ''): void {
   const ex = subWins[key]
   if (ex && !ex.isDestroyed()) {
     if (ex.isMinimized()) ex.restore()
@@ -145,13 +145,25 @@ function openSub(key: string, page: string, opts: { width: number; height: numbe
     shell.openExternal(url)
     return { action: 'deny' }
   })
-  win.on('closed', () => (subWins[key] = null))
-  load(win, page)
+  win.on('closed', () => {
+    subWins[key] = null
+    // 편지·일기 창이 닫히면 유령이 남은 질문을 다시 확인한다
+    if (key === 'record') getGhostWindow()?.webContents.send('due-changed')
+  })
+  load(win, page, hash)
   subWins[key] = win
 }
 
 export const openShelf = (): void => openSub('shelf', 'shelf', { width: 640, height: 520, title: '퇴근 유령 - 선반' })
 export const openSettings = (): void => openSub('settings', 'settings', { width: 480, height: 560, title: '퇴근 유령 - 설정' })
+export function openRecord(kind: 'short' | 'long'): void {
+  const ex = subWins.record
+  if (ex && !ex.isDestroyed()) {
+    ex.focus()
+    return
+  }
+  openSub('record', 'record', { width: 480, height: 520, title: kind === 'short' ? '이번 주의 편지' : '이번 달의 일기' }, kind)
+}
 export const openName = (): void => openSub('name', 'name', { width: 360, height: 240, title: '이름 짓기' })
 
 export function showGhost(): void {

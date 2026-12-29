@@ -53,6 +53,19 @@ function isLongDay(set: Settings, d: Date): boolean {
   return true
 }
 
+/** 1970-01-05(월)부터 센 주 번호. 서버 연동 모드에서 기기 상태 없이 이번 주 편지를 고른다. 재출제는 지난주 것 */
+export function letterIndex(now: Date, isReissue: boolean): number {
+  const monday = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
+  const week = Math.round((monday - Date.UTC(1970, 0, 5)) / (7 * 86400000))
+  const n = SHORT_QUESTIONS.length
+  return (((week - (isReissue ? 1 : 0)) % n) + n) % n
+}
+
+/** 일기는 달마다 정해진 질문. 재출제는 지난달 것 */
+export function diaryIndex(now: Date, isReissue: boolean): number {
+  return (now.getMonth() + (isReissue ? 11 : 0)) % 12
+}
+
 function pickEvent(st: EventState, n: number) {
   if (st.retryIndex !== null && !st.retryDone) return { index: st.retryIndex % n, isRetry: true }
   return { index: st.nextIndex % n, isRetry: false }
@@ -76,7 +89,9 @@ export function computeDue(state: AppState, now: Date): DuePlan {
     records.some((r) => r.kind === 'short' && weekKeyStr(r.date) === weekKey(now))
   const shortDue = work && afterAsk && isShortDay(set, now) && !shortDone
 
-  const lPick = pickEvent(ghost.long, LONG_QUESTIONS.length)
+  // 일기 질문은 달에 묶인다(재출제만 저장해 둔 지난 질문)
+  const retry = ghost.long.retryIndex !== null && !ghost.long.retryDone
+  const lPick = { index: retry ? ghost.long.retryIndex! % LONG_QUESTIONS.length : diaryIndex(now, false), isRetry: retry }
   const longDone =
     ghost.long.lastShownDate === today || answered('long') ||
     (ghost.long.lastShownDate !== null && monthOf(ghost.long.lastShownDate) === monthOf(today)) ||

@@ -1,3 +1,4 @@
+import type { DiaryAnalysis, DiaryTurn, FollowUp } from './diary'
 // ===== 공유 계약 (모든 모듈이 이 파일을 기준으로 함. 수정 시 오케스트레이터에게 보고) =====
 
 /** 5단계 결과. 1 매우 나쁨 … 5 매우 좋음 */
@@ -16,6 +17,24 @@ export interface AnswerRecord {
   keywords: string[] // 한줄평 날만, 그 외 []
   level: Level
   createdAt: number
+  turns?: DiaryTurn[] // 일기: 유령과 주고받은 대화
+}
+
+/** 서버에 없는 답의 부가 정보(질문 문구·키워드·대화). 서버 모드에서 기록에 덧씌운다 */
+export interface AnswerDetail {
+  question: string
+  answer: string
+  keywords: string[]
+  turns?: DiaryTurn[]
+}
+
+/** 쓰다가 "다음에 할래" 한 일기 */
+export interface DiaryDraft {
+  date: string
+  turns: DiaryTurn[]
+  pending: FollowUp | 'analyzing' | null // analyzing = 답은 했지만 다음 질문을 아직 못 받음
+  keywords: string[]
+  level: Level | null
 }
 
 export interface Settings {
@@ -49,12 +68,14 @@ export interface GhostInfo {
   short: EventState
   long: EventState
   seenFirstRun: boolean
+  diaryDraft?: DiaryDraft | null
 }
 
 export interface AppState {
   settings: Settings
   ghost: GhostInfo
   records: AnswerRecord[]
+  details?: Record<string, AnswerDetail>
 }
 
 /** 오늘 떠야 할 질문 */
@@ -73,6 +94,7 @@ export interface SubmitPayload {
   index?: number // short/long 질문 번호
   isRetry?: boolean
   deliveryId?: string // 서버 연동 시 질문 배달 id
+  turns?: DiaryTurn[]
 }
 
 export interface KeywordResult {
@@ -89,6 +111,14 @@ export interface Api {
   getDue(): Promise<DuePlan>
   submitAnswer(p: SubmitPayload): Promise<AnswerRecord>
   extractKeywords(text: string): Promise<KeywordResult>
+  diaryFollowup(question: string, turns: DiaryTurn[]): Promise<DiaryAnalysis>
+  saveDiaryDraft(draft: DiaryDraft | null): Promise<void>
+  /** 편지·일기 창 열기 (유령 창 → main) */
+  openRecord(kind: 'short' | 'long'): void
+  /** 답 저장이 끝난 창 → 유령이 구슬을 병에 넣는다 */
+  finishRecord(level: Level): void
+  onOrb(cb: (level: Level) => void): () => void
+  onDueChanged(cb: () => void): () => void
   updateSettings(patch: Partial<Settings>): Promise<void>
   setName(name: string): Promise<void>
   markFirstRunSeen(): Promise<void>

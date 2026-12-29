@@ -16,7 +16,8 @@ export default defineConfig({
           ghost: resolve('src/renderer/ghost.html'),
           shelf: resolve('src/renderer/shelf.html'),
           settings: resolve('src/renderer/settings.html'),
-          name: resolve('src/renderer/name.html')
+          name: resolve('src/renderer/name.html'),
+          record: resolve('src/renderer/record.html')
         }
       }
     }
