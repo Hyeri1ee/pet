@@ -10,7 +10,8 @@ interface Props {
   onDone: () => void
 }
 
-const WALK_X = 66
+// 병 왼쪽 끝(가운데 +140px) 바로 앞까지만 걸어가야 들고 있는 구슬이 병에 가리지 않는다
+const walkTo = (): number => 130 - (document.querySelector<HTMLElement>('.ghost-box')?.offsetWidth ?? 168) / 2
 const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** 구슬 등장 → 유리병 등장 → 구슬 들고 걸어감 → 쏙 넣기 → 병 사라짐. 별도 창 없이 유령 주변에서 진행 */
@@ -23,7 +24,7 @@ export function OrbInsert({ level, setOffset, setHeld, onDone }: Props): JSX.Ele
     const at = (ms: number, fn: () => void): void => { ts.push(window.setTimeout(fn, ms * k)) }
     setHeld(level)
     at(900, () => setStep(1)) // 병 등장
-    at(1700, () => { setStep(2); setOffset(WALK_X) }) // 걸어감(1.3s transition)
+    at(1700, () => { setStep(2); setOffset(walkTo()) }) // 걸어감(1.3s transition)
     at(3200, () => { setStep(3); setHeld(null) }) // 쏙
     at(4100, () => setStep(4)) // 병 사라짐
     at(4800, () => { setOffset(0); onDone() })

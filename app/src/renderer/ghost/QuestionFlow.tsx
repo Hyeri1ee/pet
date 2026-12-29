@@ -201,7 +201,7 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal, setExpect 
       )}
       {phase.t === 'making' && <Bubble>구슬을 만들고 있어!</Bubble>}
       {phase.t === 'confirm' && (
-        <div className="panel sheet" data-hit>
+        <div className="panel sheet confirm" data-hit>
           {header(`오늘 구슬이 '${LEVEL_LABELS[phase.preset]}' 맞아?`, () => confirmLevel(phase.preset))}
           <div className="quote">“{answer.current?.answer}”<div>{answer.current?.keywords.map((k) => <span key={k} className="tag">{k}</span>)}</div></div>
           <div className="cards">

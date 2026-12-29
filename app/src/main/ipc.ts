@@ -133,7 +133,8 @@ export function setupIpc(): void {
   on('openAlerts', () => openAlerts())
   // 알림 탭의 [답하기]: 통합 창을 닫고 유령이 오늘의 쪽지를 묻는다
   on('answerToday', (e) => {
-    BrowserWindow.fromWebContents(e.sender)?.close()
+    const w = BrowserWindow.fromWebContents(e.sender)
+    if (w && w !== getGhostWindow()) w.close()
     showGhost()
     sendGhost('open-today')
   })
