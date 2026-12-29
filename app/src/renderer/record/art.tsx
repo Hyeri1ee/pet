@@ -27,12 +27,16 @@ export function NoteIcon({ kind, size = 22 }: { kind: NoteKind; size?: number })
 
 export function Favicon({ size = 26 }: { size?: number }): JSX.Element {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden style={{ display: 'block' }}>
-      <circle cx="32" cy="32" r="32" fill={YELLOW} />
-      <path d="M32 16c-12 0-17 14-18 27q0 8 8 6l3-2q7 7 14 0l3 2q8 2 8-6c-1-13-6-27-18-27z" fill="#FFF8EE" stroke={INK} strokeWidth="3" />
-      <path d="M14 34C12 4 52 4 50 34" fill="none" stroke={INK} strokeWidth="3.500" />
-      <rect x="9" y="27" width="9" height="14" rx="4.500" fill={INK} /><rect x="46" y="27" width="9" height="14" rx="4.500" fill={INK} />
-      <ellipse cx="27" cy="33" rx="2.500" ry="3.500" fill={INK} /><ellipse cx="37" cy="33" rx="2.500" ry="3.500" fill={INK} />
+    <svg width={size} height={size} viewBox="0 0 256 256" aria-hidden style={{ display: 'block' }}>
+      <circle cx="128" cy="128" r="128" fill="#FFD65C" />
+      <path d="M60 126C75 86 99 71 128 71s53 15 68 55C204 143 210 165 210 186C213 209 183 219 161 200C145 221 111 221 95 200C72 219 45 211 46 186C46 165 52 143 60 126Z" fill="#FFF8EE" stroke="#1F1418" strokeWidth="9" strokeLinejoin="round" />
+      <path d="M50 128C52 76 82 42 128 42s76 34 78 86" fill="none" stroke="#1F1418" strokeWidth="14" />
+      <rect x="32" y="117" width="35" height="52" rx="17" fill="#1F1418" />
+      <rect x="189" y="117" width="35" height="52" rx="17" fill="#1F1418" />
+      <ellipse cx="106.5" cy="139" rx="9" ry="11.5" fill="#1F1418" />
+      <ellipse cx="149.5" cy="139" rx="9" ry="11.5" fill="#1F1418" />
+      <ellipse cx="92.5" cy="165" rx="12" ry="9" fill="#F5A9A5" />
+      <ellipse cx="163.5" cy="165" rx="12" ry="9" fill="#F5A9A5" />
     </svg>
   )
 }
