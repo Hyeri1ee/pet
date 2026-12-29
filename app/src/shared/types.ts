@@ -138,7 +138,8 @@ export interface Api {
   showGhost(): void
   showContextMenu(): void
   // 유령 창 제어
-  getBounds(): Promise<{ x: number; y: number; w: number; h: number; work: { x: number; y: number; w: number; h: number } }>
+  getBounds(): Promise<{ x: number; y: number; w: number; h: number; work: { x: number; y: number; w: number; h: number }; flipped: boolean }>
+  onFlip(cb: (flipped: boolean) => void): () => void // 위에 자리가 없으면 카드를 유령 아래에
   moveWindow(x: number, y: number): void
   setIgnoreMouse(ignore: boolean): void // true면 클릭 통과(forward)
   savePosition(x: number, y: number): void

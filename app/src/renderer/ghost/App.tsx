@@ -8,8 +8,7 @@ import { useGhostBehavior } from './useGhostBehavior'
 import { useTalk } from './useTalk'
 import { BYE_SHOW_MS } from '../../shared/tuning'
 import type { Level } from '../../shared/types'
-
-const SCALE = { small: 136 / 168, normal: 1, large: 200 / 168 }
+import { GHOST_RATIO, GHOST_SIZE } from '../../shared/ghostLayout'
 
 export function App(): JSX.Element {
   const [state, setState] = useState<AppState | null>(null)
@@ -61,6 +60,12 @@ export function App(): JSX.Element {
     }
   }, [state, say])
 
+  const [flipped, setFlipped] = useState(false)
+  useEffect(() => {
+    void window.api.getBounds().then((b) => setFlipped(b.flipped))
+    return window.api.onFlip(setFlipped)
+  }, [])
+
   // 유령·말풍선·질문 UI 영역에서만 마우스를 받는다
   useEffect(() => {
     let ignoring = true
@@ -75,18 +80,18 @@ export function App(): JSX.Element {
   }, [])
 
   const onBusy = useCallback((b: boolean) => setBusy(b), [])
-  const size = 168 * SCALE[settings?.size ?? 'normal']
+  const size = GHOST_SIZE[settings?.size ?? 'normal']
   const opacity = settings?.opacity ?? 1
 
   return (
-    <div className="stage" style={{ opacity }}>
+    <div className={flipped ? 'stage flipped' : 'stage'} style={{ opacity, '--gh': `${size * GHOST_RATIO}px` } as React.CSSProperties}>
       <QuestionFlow onBusy={onBusy} setOffset={setOffset} setHeld={setHeld} askSignal={askSignal} setExpect={setExpect} />
       {talk.text && !busy && <Bubble>{talk.text}</Bubble>}
       <div className="mover" style={{ transform: `translateX(${offset}px)` }}>
         <div data-hit {...beh.handlers}>
           <Ghost mood={beh.mood} size={size} facing={beh.facing} expect={expect}>
             {held && (
-              <div className="held orb-pop"><Orb level={held} size={28} /></div>
+              <div className="held orb-pop"><Orb level={held} size={Math.round(size * 0.22)} /></div>
             )}
           </Ghost>
         </div>

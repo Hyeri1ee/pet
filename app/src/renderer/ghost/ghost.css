@@ -52,11 +52,20 @@ body { background: transparent !important; }
 @keyframes jarout { from { transform: scale(1); opacity: 1 } to { transform: scale(.1); opacity: 0 } }
 .orb-pop { animation: orbpop .5s ease-out both; }
 @keyframes orbpop { from { transform: scale(0) } 70% { transform: scale(1.2) } to { transform: scale(1) } }
-.held { position: absolute; right: -6px; bottom: 20px; }
-.flyorb { position: absolute; left: calc(50% + 125px); bottom: 38px; animation: drop .8s ease-in-out both; pointer-events: none; }
+.held { position: absolute; right: -6px; bottom: 10%; }
+.flyorb { position: absolute; left: calc(50% + 100px + var(--jw) / 2 - var(--orb) / 2); bottom: calc(40px + var(--jw) * .15 - var(--orb) / 2); animation: drop .8s ease-in-out both; pointer-events: none; }
 @keyframes drop { 0% { transform: translate(0,0) scale(1) } 45% { transform: translate(26px,-34px) scale(1) } 100% { transform: translate(40px,40px) scale(.7) } }
 .sparkle { position: absolute; right: -8px; top: -4px; font-size: 14px; animation: sp 1s ease-in-out infinite; }
 @keyframes sp { 0%,100% { opacity: .2 } 50% { opacity: 1 } }
+
+/* 유령 위에 자리가 없을 때: 유령을 맨 위에, 말풍선·카드는 아래에 */
+.stage.flipped { top: 6px; bottom: auto; flex-direction: column-reverse; }
+.flipped .bubble { margin: 14px 0 0; }
+.flipped .bubble::after { bottom: auto; top: -6.5px; transform: translateX(-50%) rotate(225deg); }
+.flipped .letter { margin: 8px 0 0; }
+.flipped .sheet { margin: 8px 0 0; }
+.flipped .jar { bottom: auto; top: calc(var(--gh) - var(--jw) * 1.25); }
+.flipped .flyorb { bottom: auto; top: calc(var(--gh) - 40px - var(--jw) * .15 - var(--orb) / 2); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

@@ -1,4 +1,5 @@
 import type { GhostMood } from '../../shared/types'
+import { GHOST_RATIO } from '../../shared/ghostLayout'
 
 export type VisualMood = Exclude<GhostMood, 'eat'>
 export type Face = 'default' | 'smile' | 'happy' | 'sad' | 'tired' | 'sleep' | 'surprised'
@@ -59,7 +60,7 @@ const FACE: Record<VisualMood, Face> = { idle: 'default', walk: 'default', sleep
 
 export function Ghost({ mood, size = 168, facing = 1, expect, children }: Props): JSX.Element {
   const face: Face = expect && (mood === 'idle' || mood === 'walk') ? 'happy' : FACE[mood]
-  const height = size * 0.83
+  const height = size * GHOST_RATIO
   return (
     <div className={`ghost-box mood-${mood}`} style={{ width: size, height }}>
       <div className="g-float" style={{ width: '100%', height: '100%' }}>

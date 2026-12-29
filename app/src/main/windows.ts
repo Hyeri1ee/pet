@@ -1,20 +1,23 @@
 import { app, BrowserWindow, screen, shell } from 'electron'
 import { join } from 'path'
-import { getState, mutate } from './store'
+import { getState, mutate, onChange } from './store'
+import { BODY_BOTTOM, GHOST_RATIO, GHOST_SIZE, ghostShift } from '../shared/ghostLayout'
 import type { HubTab } from '../shared/types'
 
 export const GHOST_W = 480
 export const GHOST_H = 500
 // 유령 몸통 기준 제한: 창은 화면 밖으로 나가도 몸통은 화면 안 어디든 갈 수 있게 한다.
-// (normal 기준 몸통 140x140, 창 안에서 가로 중앙, 바닥은 창 위 494px 지점)
-const SCALE = { small: 136 / 168, normal: 1, large: 200 / 168 }
-const BODY_BOTTOM = 494 // 창 위쪽 끝 ~ 몸통 바닥
-function body(): { halfW: number; topGap: number } {
-  const k = SCALE[getState().settings.size] ?? 1
-  return { halfW: 70 * k, topGap: BODY_BOTTOM - 140 * k }
+// 저장·이동 좌표(logical)는 '유령이 창 바닥에 있는 보통 배치' 기준이고,
+// 위에 자리가 없으면 창만 아래로 shift 해서 카드를 유령 아래에 띄운다.
+function body(): { w: number; h: number; halfW: number; topGap: number } {
+  const w = GHOST_SIZE[getState().settings.size] ?? GHOST_SIZE.normal
+  const h = w * GHOST_RATIO
+  return { w, h, halfW: w * 0.42, topGap: BODY_BOTTOM - h }
 }
+let shift = 0
 
 let ghostWin: BrowserWindow | null = null
+let watching = false
 const subWins: Record<string, BrowserWindow | null> = {}
 
 function load(win: BrowserWindow, page: string, hash = ''): void {
@@ -31,14 +34,31 @@ export function getGhostWindow(): BrowserWindow | null {
   return ghostWin && !ghostWin.isDestroyed() ? ghostWin : null
 }
 
+const workAt = (x: number, y: number): Electron.Rectangle =>
+  screen.getDisplayNearestPoint({ x: Math.round(x + GHOST_W / 2), y: Math.round(y + BODY_BOTTOM - body().h / 2) }).workArea
+
 function clampToWork(x: number, y: number): { x: number; y: number } {
-  const d = screen.getDisplayNearestPoint({ x: x + GHOST_W / 2, y: y + GHOST_H / 2 })
-  const w = d.workArea
+  const w = workAt(x, y)
   const { halfW, topGap } = body()
   return {
     x: Math.min(Math.max(x, w.x - (GHOST_W / 2 - halfW)), w.x + w.width - (GHOST_W / 2 + halfW)),
     y: Math.min(Math.max(y, w.y - topGap), w.y + w.height - GHOST_H)
   }
+}
+
+const logicalBounds = (win: BrowserWindow): Electron.Rectangle => {
+  const b = win.getBounds()
+  return { ...b, y: b.y - shift }
+}
+
+/** logical 좌표로 창을 놓고, 필요하면 카드 방향을 뒤집는다 */
+function place(win: BrowserWindow, x: number, y: number): void {
+  const p = clampToWork(x, y)
+  const next = ghostShift(p.y, workAt(p.x, p.y).y, body().h)
+  const changed = (next > 0) !== (shift > 0)
+  shift = next
+  win.setPosition(Math.round(p.x), Math.round(p.y + shift))
+  if (changed) win.webContents.send('flip', shift > 0)
 }
 
 export function createGhostWindow(): BrowserWindow {
@@ -64,6 +84,20 @@ export function createGhostWindow(): BrowserWindow {
     webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false, sandbox: false }
   })
   win.setAlwaysOnTop(true, 'screen-saver')
+  shift = 0
+  place(win, pos.x, pos.y)
+  if (!watching) {
+    watching = true
+    // 크기를 바꾸면 유령 바닥은 그대로 두고 다시 배치
+    let size = getState().settings.size
+    onChange((st) => {
+      const g = getGhostWindow()
+      if (!g || st.settings.size === size) return
+      const b = logicalBounds(g)
+      size = st.settings.size
+      place(g, b.x, b.y)
+    })
+  }
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   win.once('ready-to-show', () => {
     const h = getState().ghost.hiddenUntil
@@ -78,8 +112,7 @@ export function createGhostWindow(): BrowserWindow {
 export function moveGhost(x: number, y: number): void {
   const w = getGhostWindow()
   if (!w) return
-  const p = clampToWork(x, y)
-  w.setPosition(Math.round(p.x), Math.round(p.y))
+  place(w, x, y)
 }
 
 export function savePosition(x: number, y: number): void {
@@ -94,22 +127,22 @@ export function getBounds(): {
   w: number
   h: number
   work: { x: number; y: number; w: number; h: number }
+  flipped: boolean
 } {
   const w = getGhostWindow()
-  const b = w ? w.getBounds() : { x: 0, y: 0, width: GHOST_W, height: GHOST_H }
-  const d = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
-  const wa = d.workArea
-  return { x: b.x, y: b.y, w: b.width, h: b.height, work: { x: wa.x, y: wa.y, w: wa.width, h: wa.height } }
+  const b = w ? logicalBounds(w) : { x: 0, y: 0, width: GHOST_W, height: GHOST_H }
+  const wa = workAt(b.x, b.y)
+  return { x: b.x, y: b.y, w: b.width, h: b.height, work: { x: wa.x, y: wa.y, w: wa.width, h: wa.height }, flipped: shift > 0 }
 }
 
 /** 유령 옆(왼쪽, 공간 없으면 오른쪽)에 하단을 맞춰 배치. 유령 창이 없으면 null(기본 중앙) */
 function placeBesideGhost(w: number, h: number): { x: number; y: number } | null {
   const g = getGhostWindow()
   if (!g) return null
-  const b = g.getBounds()
-  const wa = screen.getDisplayNearestPoint({ x: b.x + b.width / 2, y: b.y + b.height / 2 }).workArea
+  const b = logicalBounds(g)
+  const wa = workAt(b.x, b.y)
   const cx = b.x + b.width / 2
-  const half = 90 // 유령 몸통 반폭 + 여백
+  const half = body().w / 2 + 12 // 유령 몸통 반폭 + 여백
   let x = cx - half - w
   if (x < wa.x) x = cx + half
   x = Math.min(Math.max(x, wa.x), wa.x + wa.width - w)
@@ -160,7 +193,7 @@ function openHub(tab: HubTab): void {
   const ex = subWins.hub
   if (ex && !ex.isDestroyed()) ex.webContents.send('tab', tab)
   const g = getGhostWindow()
-  const display = g ? screen.getDisplayMatching(g.getBounds()) : screen.getPrimaryDisplay()
+  const display = g ? screen.getDisplayMatching(logicalBounds(g)) : screen.getPrimaryDisplay()
   const height = Math.min(680, display.workArea.height)
   openSub('hub', 'shelf', { width: 500, height, title: '퇴근유령' }, tab)
 }

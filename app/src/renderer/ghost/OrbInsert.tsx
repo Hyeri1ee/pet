@@ -11,7 +11,8 @@ interface Props {
 }
 
 // 병 왼쪽 끝(가운데 +140px) 바로 앞까지만 걸어가야 들고 있는 구슬이 병에 가리지 않는다
-const walkTo = (): number => 130 - (document.querySelector<HTMLElement>('.ghost-box')?.offsetWidth ?? 168) / 2
+const ghostWidth = (): number => document.querySelector<HTMLElement>('.ghost-box')?.offsetWidth ?? 84
+const walkTo = (): number => 130 - ghostWidth() / 2
 const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** 구슬 등장 → 유리병 등장 → 구슬 들고 걸어감 → 쏙 넣기 → 병 사라짐. 별도 창 없이 유령 주변에서 진행 */
@@ -32,16 +33,21 @@ export function OrbInsert({ level, setOffset, setHeld, onDone }: Props): JSX.Ele
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // 병과 날아가는 구슬은 유령 크기에 맞춘다(위치는 ghost.css 가 이 값으로 계산)
+  const jar = Math.round(ghostWidth() * 0.6)
+  const orb = Math.round(ghostWidth() * 0.22)
+  const vars = { '--jw': `${jar}px`, '--orb': `${orb}px` } as React.CSSProperties
+
   return (
     <>
       {step >= 1 && step < 5 && (
-        <div className={`jar${step === 4 ? ' out' : ''}`}>
-          <Jar orbs={step >= 4 ? [level] : []} width={76} />
+        <div className={`jar${step === 4 ? ' out' : ''}`} style={vars}>
+          <Jar orbs={step >= 4 ? [level] : []} width={jar} />
         </div>
       )}
       {step === 3 && (
-        <div className="flyorb">
-          <Orb level={level} size={26} />
+        <div className="flyorb" style={vars}>
+          <Orb level={level} size={orb} />
         </div>
       )}
     </>

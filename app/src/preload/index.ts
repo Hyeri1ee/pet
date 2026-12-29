@@ -29,6 +29,7 @@ const api: Api = {
   answerToday: () => ipcRenderer.send('answerToday'),
   onOpenToday: (cb) => sub('open-today', cb),
   onTab: (cb) => sub('tab', cb),
+  onFlip: (cb) => sub('flip', cb),
   closeSelf: () => ipcRenderer.send('closeSelf'),
   quit: () => ipcRenderer.send('quit'),
   hideGhost: (ms) => ipcRenderer.send('hideGhost', ms),
