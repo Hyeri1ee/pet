@@ -9,7 +9,8 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "pack:mac": "electron-vite build && electron-builder --mac --arm64 --x64"
+    "pack:mac": "electron-vite build && electron-builder --mac --arm64 --x64",
+    "pack:win": "electron-vite build && electron-builder --win --x64"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -41,6 +42,7 @@
       "package.json"
     ],
     "mac": {
+      "icon": "build/icon-mac.png",
       "category": "public.app-category.productivity",
       "target": [
         "dmg"
@@ -53,6 +55,22 @@
     "dmg": {
       "title": "ToegeunGhost"
     },
-    "artifactName": "toegeun-ghost-${version}-${arch}.${ext}"
+    "artifactName": "toegeun-ghost-${version}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeDue, applyAnswer, applyMissed, todayStr, defaultSettings, defaultGhost } from './schedule'
+import { computeDue, applyAnswer, applyMissed, todayStr, defaultSettings, defaultGhost, syncProfile } from './schedule'
 import type { AppState, AnswerRecord } from './types'
 import { TODAY_EMOJI_Q, TODAY_ONELINE_Q } from './questions'
 
@@ -92,10 +92,47 @@ describe('long (월 마지막 근무일)', () => {
   it('missed -> retry next month', () => {
     const s = st()
     const g = applyMissed(s.ghost, computeDue(s, d(30)), d(30))
-    expect(g.long).toMatchObject({ retryIndex: 0, retryDone: false, nextIndex: 1 })
-    expect(computeDue(st({ ghost: g }), d(31, 17, 0, 6)).long).toMatchObject({ due: true, index: 0, isRetry: true })
+    // 일기 질문은 달에 묶인다: 6월(index 5)을 놓치면 7월에 6월 질문을 한 번 더
+    expect(g.long).toMatchObject({ retryIndex: 5, retryDone: false, nextIndex: 6 })
+    expect(computeDue(st({ ghost: g }), d(31, 17, 0, 6)).long).toMatchObject({ due: true, index: 5, isRetry: true })
   })
   it('already answered today', () => {
     expect(computeDue(st({ records: [rec('2026-06-30', 'long')] }), d(30)).long?.due).toBe(false)
+  })
+})
+
+describe('개발 버전: 쪽지 계속 주기', () => {
+  const sunday = new Date(2026, 11, 27, 3, 0) // 근무일도 아니고 질문 시각 전
+  const state = { settings: defaultSettings(), ghost: defaultGhost(), records: [] as AnswerRecord[] }
+
+  it('요일·시각·답한 기록과 상관없이 셋 다 나온다', () => {
+    const d = computeDue(state, sunday, true)
+    expect([d.today?.due, d.short?.due, d.long?.due]).toEqual([true, true, true])
+    expect(d.order).toEqual(['today', 'short', 'long'])
+  })
+
+  it('가장 오래전에 답한 것이 먼저 오고, 편지·일기 질문은 다음 것으로 넘어간다', () => {
+    const rec = (kind: AnswerRecord['kind'], createdAt: number) => ({ id: kind, date: '2026-12-27', kind, question: '', answer: '', keywords: [], level: 3 as const, createdAt })
+    const ghost = applyAnswer(defaultGhost(), { kind: 'long', question: '', answer: '', keywords: [], level: 3, index: 0 }, sunday)
+    const d = computeDue({ ...state, ghost, records: [rec('today', 1), rec('short', 2)] }, sunday, true)
+    expect(d.order).toEqual(['long', 'today', 'short'])
+    expect(d.long?.index).toBe(1)
+  })
+})
+
+describe('syncProfile: 개발 버전 전환', () => {
+  it('실제 기록은 따로 두었다가 끄면 그대로 돌아온다', () => {
+    const real = { id: 'r', date: '2026-12-28', kind: 'today' as const, question: '', answer: '', keywords: [], level: 3 as const, createdAt: 1 }
+    const state: AppState = { settings: { ...defaultSettings(), devMode: true }, ghost: { ...defaultGhost(), name: '뽀또' }, records: [real] }
+    syncProfile(state)
+    expect(state.records).toEqual([])
+    state.records.push({ ...real, id: 'dev' })
+    state.settings.devMode = false
+    syncProfile(state)
+    expect(state.records.map((r) => r.id)).toEqual(['r'])
+    expect(state.ghost.name).toBe('뽀또')
+    state.settings.devMode = true
+    syncProfile(state)
+    expect(state.records.map((r) => r.id)).toEqual(['dev'])
   })
 })

@@ -15,5 +15,5 @@ describe('dialogue', () => {
   })
   it('always returns something', () => { const sp = createSpeaker(); for (let i = 0; i < 20; i++) expect(sp.say('pet', { name: 'x' })).toBeTruthy() })
   it('frequency', () => { expect(minIntervalMs(1)).toBeGreaterThan(minIntervalMs(5)); expect(minIntervalMs(1)).toBe(20 * 60000) })
-  it('questions', () => { expect(SHORT_QUESTIONS).toHaveLength(5); expect(LONG_QUESTIONS).toHaveLength(3); expect(TODAY_EMOJI_Q).not.toBe(TODAY_ONELINE_Q) })
+  it('questions', () => { expect(SHORT_QUESTIONS).toHaveLength(42); expect(LONG_QUESTIONS).toHaveLength(12); expect(TODAY_EMOJI_Q).not.toBe(TODAY_ONELINE_Q) })
 })

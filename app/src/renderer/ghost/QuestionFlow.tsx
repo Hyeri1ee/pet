@@ -4,6 +4,9 @@ import { isAmbiguous } from '../../shared/keywords'
 import { TODAY_EMOJI_Q, TODAY_ONELINE_Q } from '../../shared/questions'
 import { LEVEL_COLORS, LEVEL_LABELS, type DuePlan, type Level } from '../../shared/types'
 import { Bubble } from './Bubble'
+import { GhostFace } from './Ghost'
+import { Icon, LEVEL_FACE, NoteIcon } from '../record/art'
+import { Orb } from '../shared-ui/Orb'
 import { OrbInsert } from './OrbInsert'
 
 type Phase =
@@ -13,32 +16,44 @@ type Phase =
   | { t: 'result'; text: string }
   | { t: 'confirm'; preset: Level } // 점수가 애매할 때 한 번 되묻기
   | { t: 'orb' }
-  | { t: 'notready' }
   | { t: 'fail' } // 키워드 추출 실패 → 안내 후 다시 입력
 
 interface Props {
   onBusy: (b: boolean) => void
   setOffset: (x: number) => void
-  setHeld: (c: string | null) => void
+  setHeld: (c: Level | null) => void
   askSignal: number // onAskTime 마다 증가
+  setExpect: (v: boolean) => void // 답할 질문이 있으면 유령이 기대하는 표정
 }
 
 // 버튼은 디자인대로 '매우 좋음 → 매우 나쁨' 순서로 보여준다 (저장값은 1=나쁨 … 5=좋음 그대로)
-const BUTTON_ORDER = [5, 4, 3, 2, 1]
+const BUTTON_ORDER: Level[] = [5, 4, 3, 2, 1]
+const MAX_LINE = 40
 
 const dayKey = (): string => new Date().toDateString()
 
-export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): JSX.Element | null {
+export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal, setExpect }: Props): JSX.Element | null {
   const [due, setDue] = useState<DuePlan | null>(null)
   const [phase, setPhase] = useState<Phase>({ t: 'none' })
   const [text, setText] = useState('')
+  const [chosen, setChosen] = useState<Level>(3) // 애매할 때 고른 구슬
   const answer = useRef<{ answer: string; keywords: string[]; level: Level } | null>(null)
+  const [recorded, setRecorded] = useState<Level | null>(null) // 편지·일기 창에서 이미 저장한 구슬
   const today = useRef(dayKey())
   const timers = useRef<number[]>([])
   const later = (fn: () => void, ms: number): void => { timers.current.push(window.setTimeout(fn, ms)) }
 
   const refresh = useCallback(() => { void window.api.getDue().then(setDue) }, [])
   useEffect(refresh, [refresh, askSignal])
+  // 편지·일기 창이 닫히면 남은 아이콘을 다시 확인, 답을 저장했으면 구슬을 넣는다
+  useEffect(() => window.api.onDueChanged(refresh), [refresh])
+  const phaseRef = useRef<Phase['t']>('none')
+  useEffect(() => window.api.onOrb((level) => {
+    // 오늘의 질문이 구슬을 만드는 중이면 연출을 겹치지 않는다(저장은 이미 끝났다)
+    if (phaseRef.current !== 'none' && phaseRef.current !== 'ask') { refresh(); return }
+    setRecorded(level)
+    setPhase({ t: 'orb' })
+  }), [refresh])
   useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
 
   // 자정이 지나면 아이콘 제거
@@ -54,10 +69,9 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
     return () => window.clearInterval(id)
   }, [refresh])
 
-  useEffect(() => { onBusy(phase.t !== 'none') }, [phase.t, onBusy])
+  useEffect(() => { phaseRef.current = phase.t; onBusy(phase.t !== 'none') }, [phase.t, onBusy])
 
   const todayDue = due?.today?.due ? due.today : null
-  const eventDue = !!(due?.short?.due || due?.long?.due)
   const format = todayDue?.format ?? 'emoji'
   const question = todayDue?.question || (format === 'emoji' ? TODAY_EMOJI_Q : TODAY_ONELINE_Q)
 
@@ -84,6 +98,7 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
     }
     answer.current = { answer: v, keywords: r.keywords, level: r.level }
     if (isAmbiguous(v, r)) {
+      setChosen(r.level)
       setPhase({ t: 'confirm', preset: r.level })
       return
     }
@@ -100,85 +115,110 @@ export function QuestionFlow({ onBusy, setOffset, setHeld, askSignal }: Props): 
   const finish = (): void => {
     const a = answer.current
     answer.current = null
-    setText('')
     setPhase({ t: 'none' })
+    if (recorded !== null) {
+      setRecorded(null)
+      refresh()
+      return // 저장은 편지·일기 창에서 끝났고, 오늘 질문에 쓰던 글은 남긴다
+    }
+    setText('')
     if (a) {
       void window.api.submitAnswer({ kind: 'today', question, answer: a.answer, keywords: a.keywords, level: a.level, deliveryId: todayDue?.deliveryId }).finally(refresh)
     }
   }
 
+  // 통합 창의 [답하기]
+  // 유령이 갖고 있던 질문 목록은 오래됐을 수 있으니 다시 받은 뒤에 연다
+  useEffect(() => window.api.onOpenToday(() => {
+    void window.api.getDue().then((d) => {
+      setDue(d)
+      if (d.today?.due && phaseRef.current === 'none') setPhase({ t: 'ask' })
+    })
+  }), [])
+
   const clickLetter = (): void => {
-    if (todayDue) setPhase({ t: 'ask' })
-    else {
-      setPhase({ t: 'notready' })
-      later(() => setPhase((p) => (p.t === 'notready' ? { t: 'none' } : p)), 3500)
-    }
+    const next = pending[0]
+    if (next === 'today') setPhase({ t: 'ask' })
+    else if (next) window.api.openRecord(next)
   }
 
   // 닫기·나중에 할래: 기록 없이 카드만 닫고 ✉️ 아이콘은 남긴다 (입력 중이던 글은 유지)
   const closeAsk = (): void => setPhase({ t: 'none' })
 
-  // 머리 위 아이콘: 오늘 → 단기 → 장기 순으로 앞에 나오고, 남은 개수만큼 겹쳐 쌓는다(최대 3장, 숫자는 실제 개수)
-  const pending = [
-    todayDue ? '✉️' : null,
-    due?.short?.due ? '📜' : null,
-    due?.long?.due ? '📖' : null
-  ].filter((x): x is string => !!x)
+  // 머리 위 아이콘: 오늘 → 편지 → 일기 순, 2개 이상이면 빨간 숫자
+  const pending = (due?.order ?? (['today', 'short', 'long'] as const)).filter((k) => due?.[k]?.due)
   const showIcon = phase.t === 'none' && pending.length > 0
+  useEffect(() => { setExpect(showIcon) }, [showIcon, setExpect])
+
+  const header = (title: string, onClose: () => void): JSX.Element => (
+    <>
+      <div className="panel-top">
+        <div className="kicker"><NoteIcon kind="today" />오늘의 쪽지</div>
+        <button className="close" aria-label="닫기" onClick={onClose}><Icon name="x" /></button>
+      </div>
+      <div className="q">{title}</div>
+    </>
+  )
 
   return (
     <>
       {showIcon && (
-        <div className="letter" data-hit onClick={clickLetter} title="질문이 도착했어요" role="button">
-          {pending.length > 2 && <span className="layer l3" />}
-          {pending.length > 1 && <span className="layer l2" />}
-          <span className="front">{pending[0]}</span>
+        <button className="letter" data-hit onClick={clickLetter} title="질문이 도착했어요" aria-label={`질문 ${pending.length}개 도착`}>
+          <NoteIcon kind={pending[0]} size={30} />
           {pending.length > 1 && <span className="badge">{pending.length}</span>}
-        </div>
+        </button>
       )}
       {phase.t === 'ask' && (
-        <Bubble>
-          <button className="close" aria-label="닫기" onClick={closeAsk}>✕</button>
-          <div className="title">오늘의 질문</div>
-          <div className="q">{question}</div>
+        <div className="panel sheet" data-hit>
+          {header(question, closeAsk)}
           {format === 'emoji' ? (
             <>
-              <div className="choices">
+              <div className="cards">
                 {BUTTON_ORDER.map((n) => (
-                  <button key={n} className="choice" title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => pickEmoji(n)}>{EMOJIS[n - 1]}</button>
+                  <button key={n} className="card" onClick={() => pickEmoji(n)}>
+                    <GhostFace face={LEVEL_FACE[n]} size={42} />
+                    <span><i className="dot" style={{ background: LEVEL_COLORS[n] }} />{LEVEL_LABELS[n]}</span>
+                  </button>
                 ))}
               </div>
-              <div className="caption"><span>{LEVEL_LABELS[5]}</span><span>{LEVEL_LABELS[1]}</span></div>
+              <div className="actions"><button className="defer" onClick={closeAsk}>다음에 할래</button></div>
             </>
           ) : (
-            <div className="row">
+            <>
+              <div className="field-top">한 줄 답변<span className={text.length >= MAX_LINE ? 'max' : ''}>{text.length} / {MAX_LINE}</span></div>
               <input
-                autoFocus maxLength={40} value={text} placeholder="예: 회의만 하다 끝난 날"
+                className="field" autoFocus maxLength={MAX_LINE} value={text} placeholder="오늘을 한 줄로 적어 주세요"
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void sendOneLine() }}
               />
-              <button disabled={!text.trim()} onClick={() => void sendOneLine()}>보내기</button>
-            </div>
+              <div className="actions">
+                <button className="defer" onClick={closeAsk}>다음에 할래</button>
+                <button className="btn-primary" disabled={!text.trim()} onClick={() => void sendOneLine()}>보내기</button>
+              </div>
+            </>
           )}
-          <button className="later" onClick={closeAsk}>나중에 할래</button>
-        </Bubble>
+        </div>
       )}
       {phase.t === 'making' && <Bubble>구슬을 만들고 있어!</Bubble>}
       {phase.t === 'confirm' && (
-        <Bubble>
-          <div className="q">오늘 구슬이 '{LEVEL_LABELS[phase.preset]}' 맞아?</div>
-          <div className="choices">
+        <div className="panel sheet confirm" data-hit>
+          {header(`오늘 구슬이 '${LEVEL_LABELS[phase.preset]}' 맞아?`, () => confirmLevel(phase.preset))}
+          <div className="quote">“{answer.current?.answer}”<div>{answer.current?.keywords.map((k) => <span key={k} className="tag">{k}</span>)}</div></div>
+          <div className="cards">
             {BUTTON_ORDER.map((n) => (
-              <button key={n} className={'choice' + (n === phase.preset ? ' on' : '')} title={`${EMOJIS[n - 1]} ${LEVEL_LABELS[emojiToLevel(n)]}`} onClick={() => confirmLevel(emojiToLevel(n))}>{EMOJIS[n - 1]}</button>
+              <button key={n} className={'card' + (n === chosen ? ' on' : '')} aria-pressed={n === chosen} onClick={() => setChosen(n)}>
+                <Orb size={32} level={n} />
+                <span><i className="dot" style={{ background: LEVEL_COLORS[n] }} />{LEVEL_LABELS[n]}</span>
+              </button>
             ))}
           </div>
-        </Bubble>
+          <div className="actions"><button className="btn-primary" onClick={() => confirmLevel(chosen)}>이대로 넣기</button></div>
+        </div>
       )}
       {phase.t === 'result' && <Bubble>{phase.text}</Bubble>}
       {phase.t === 'fail' && <Bubble>잠깐 문제가 생겼어. 다시 한 번 보내줄래?</Bubble>}
-      {phase.t === 'notready' && <Bubble>단기·장기 지표 질문은 아직 준비 중이에요!</Bubble>}
-      {phase.t === 'orb' && answer.current && (
-        <OrbInsert color={LEVEL_COLORS[answer.current.level]} setOffset={setOffset} setHeld={setHeld} onDone={finish} />
+      {phase.t === 'orb' && (answer.current || recorded !== null) && (
+        <OrbInsert level={recorded ?? answer.current!.level} setOffset={setOffset} setHeld={setHeld} onDone={finish} />
       )}
     </>
   )

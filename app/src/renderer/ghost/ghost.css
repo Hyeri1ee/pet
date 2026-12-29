@@ -1,7 +1,6 @@
-:root { --ink: #111; font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; }
 * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
 body { background: transparent !important; }
-.stage { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 460px; height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
+.stage { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 460px; height: 480px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
 .stage > * { pointer-events: auto; }
 .mover { position: relative; transition: transform 1.3s ease-in-out; display: flex; flex-direction: column; align-items: center; }
 .ghost-box { position: relative; cursor: grab; touch-action: none; }
@@ -26,40 +25,47 @@ body { background: transparent !important; }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0,6px) } 40% { opacity: 1 } 100% { opacity: 0; transform: translate(8px,-18px) } }
 @keyframes heart { 0% { opacity: 0; transform: translateY(6px) scale(.6) } 30% { opacity: 1 } 100% { opacity: 0; transform: translateY(-22px) scale(1.1) } }
 
-.bubble { position: relative; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; max-width: 340px; min-width: 60px; text-align: center; font-size: 13px; line-height: 1.45; color: var(--ink); animation: pop .18s ease-out; white-space: pre-line; }
-.bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
-.bubble .q { font-weight: 700; margin-bottom: 8px; }
-.bubble .title { font-size: 11px; color: #888; margin-bottom: 2px; }
-.bubble .close { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: #888; font-size: 12px; cursor: pointer; padding: 2px; }
-.bubble .caption { display: flex; justify-content: space-between; font-size: 10px; color: #888; margin-top: 4px; }
-.bubble .later { display: block; margin: 8px auto 0; border: 0; background: none; color: #888; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 0; }
-.choices { display: flex; gap: 8px; justify-content: center; }
-.choice { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
-.choice:hover, .choice.on { background: var(--ink); color: #fff; }
-.row { display: flex; gap: 6px; }
-.row input { flex: 1; min-width: 180px; border: 1.5px solid var(--ink); border-radius: 6px; padding: 6px 8px; font-size: 12px; -webkit-user-select: text; user-select: text; outline: none; }
-.row button { background: var(--ink); color: #fff; border: 0; border-radius: 6px; padding: 0 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
-.row button:disabled { opacity: .4; cursor: default; }
-.letter { position: relative; width: 44px; height: 38px; margin-bottom: 8px; cursor: pointer; animation: bounce 1s ease-in-out infinite; }
-.letter .front, .letter .layer { position: absolute; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
-.letter .front { inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; z-index: 3; }
-.letter .layer.l2 { inset: -5px -5px 5px 5px; z-index: 2; }
-.letter .layer.l3 { inset: -10px -10px 10px 10px; z-index: 1; }
-.letter .badge { position: absolute; top: -12px; right: -14px; z-index: 4; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.bubble { position: relative; background: #fff; border: 1.5px solid var(--ink); border-radius: 18px; padding: 8px 16px; margin-bottom: 14px; max-width: 340px; min-width: 60px; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.45; animation: pop .18s ease-out; white-space: pre-line; }
+.bubble::after { content: ''; position: absolute; left: 50%; bottom: -6.5px; width: 10px; height: 10px; background: #fff; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
+.sheet { width: 440px; margin-bottom: 8px; padding: 18px; animation: pop .18s ease-out; }
+.sheet { max-height: 310px; overflow-y: auto; flex: none; }
+.sheet .panel-top { -webkit-app-region: no-drag; }
+.sheet .q { margin-bottom: 12px; }
+.sheet .actions { margin-top: 12px; }
+/* '맞아?' 확인창은 내용이 많아 촘촘하게: 큰 유령 위에서도 넘치지 않아야 한다 */
+.confirm { padding: 12px 18px; }
+.confirm .q { margin: 4px 0 8px; }
+.confirm .quote { padding: 6px 12px; margin-bottom: 8px; }
+.confirm .quote div { margin-top: 4px; }
+.confirm .cards .card { min-height: 66px; gap: 4px; padding: 6px 2px; }
+.confirm .actions { margin-top: 8px; }
+.quote { background: var(--fill); border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; font-weight: 700; }
+.quote div { display: flex; gap: 6px; margin-top: 6px; }
+.letter { position: relative; width: 52px; height: 52px; margin-bottom: 8px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; display: flex; align-items: center; justify-content: center; padding: 0; animation: bounce 1s ease-in-out infinite; }
+.letter .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; line-height: 20px; }
 @keyframes bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-9px) } }
 @keyframes pop { from { transform: scale(.85); opacity: 0 } to { transform: scale(1); opacity: 1 } }
 
-.jar { position: absolute; bottom: 0; left: calc(50% + 132px); animation: jarin .5s ease-out both; pointer-events: none; }
+.jar { position: absolute; bottom: 0; left: calc(50% + 140px); animation: jarin .5s ease-out both; pointer-events: none; }
 .jar.out { animation: jarout .6s ease-in both; }
 @keyframes jarin { from { transform: scale(.2); opacity: 0 } to { transform: scale(1); opacity: 1 } }
 @keyframes jarout { from { transform: scale(1); opacity: 1 } to { transform: scale(.1); opacity: 0 } }
 .orb-pop { animation: orbpop .5s ease-out both; }
 @keyframes orbpop { from { transform: scale(0) } 70% { transform: scale(1.2) } to { transform: scale(1) } }
-.held { position: absolute; right: -16px; bottom: 18px; }
-.flyorb { position: absolute; left: calc(50% + 120px); bottom: 38px; animation: drop .8s ease-in-out both; pointer-events: none; }
+.held { position: absolute; right: -6px; bottom: 10%; }
+.flyorb { position: absolute; left: calc(50% + 100px + var(--jw) / 2 - var(--orb) / 2); bottom: calc(40px + var(--jw) * .15 - var(--orb) / 2); animation: drop .8s ease-in-out both; pointer-events: none; }
 @keyframes drop { 0% { transform: translate(0,0) scale(1) } 45% { transform: translate(26px,-34px) scale(1) } 100% { transform: translate(40px,40px) scale(.7) } }
 .sparkle { position: absolute; right: -8px; top: -4px; font-size: 14px; animation: sp 1s ease-in-out infinite; }
 @keyframes sp { 0%,100% { opacity: .2 } 50% { opacity: 1 } }
+
+/* 유령 위에 자리가 없을 때: 유령을 맨 위에, 말풍선·카드는 아래에 */
+.stage.flipped { top: 6px; bottom: auto; flex-direction: column-reverse; }
+.flipped .bubble { margin: 14px 0 0; }
+.flipped .bubble::after { bottom: auto; top: -6.5px; transform: translateX(-50%) rotate(225deg); }
+.flipped .letter { margin: 8px 0 0; }
+.flipped .sheet { margin: 8px 0 0; }
+.flipped .jar { bottom: auto; top: calc(var(--gh) - var(--jw) * 1.25); }
+.flipped .flyorb { bottom: auto; top: calc(var(--gh) - 40px - var(--jw) * .15 - var(--orb) / 2); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

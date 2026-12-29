@@ -2,7 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { readFileSync, writeFileSync, mkdirSync } from 'fs'
 import type { AppState, Settings, GhostInfo } from '../shared/types'
-import { defaultSettings, defaultGhost } from '../shared/schedule'
+import { defaultSettings, defaultGhost, syncProfile } from '../shared/schedule'
 
 let state: AppState | null = null
 const listeners: Array<(s: AppState) => void> = []
@@ -20,8 +20,12 @@ export function loadState(): AppState {
   state = {
     settings: { ...defaultSettings(), ...(raw.settings ?? {}) } as Settings,
     ghost: { ...defaultGhost(), ...(raw.ghost ?? {}) } as GhostInfo,
-    records: Array.isArray(raw.records) ? raw.records : []
+    records: Array.isArray(raw.records) ? raw.records : [],
+    details: raw.details ?? {},
+    profile: raw.profile,
+    stash: raw.stash
   }
+  syncProfile(state)
   return state
 }
 

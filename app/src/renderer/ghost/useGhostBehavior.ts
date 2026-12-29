@@ -37,7 +37,7 @@ export function useGhostBehavior(o: Opts) {
   const gate = useRef(createClickGate({
     delayMs: CLICK_GATE_MS,
     onSingle: () => { flash(lastPart.current === 'head' ? 'happy' : 'surprised', lastPart.current === 'head' ? 1500 : 900); opts.current.onClickPart(lastPart.current) },
-    onDouble: () => window.api.openShelf()
+    onDouble: () => window.api.openAlerts()
   }))
 
   // 걷기 루프
@@ -59,8 +59,9 @@ export function useGhostBehavior(o: Opts) {
       if (target === null) {
         setW(false)
         if (now < pauseUntil) return
-        const min = b.work.x - (b.w / 2 - 50)
-        const max = b.work.x + b.work.w - (b.w / 2 + 50)
+        const half = (document.querySelector<HTMLElement>('.ghost-box')?.offsetWidth ?? 84) / 2
+        const min = b.work.x - (b.w / 2 - half)
+        const max = b.work.x + b.work.w - (b.w / 2 + half)
         target = min + Math.random() * Math.max(0, max - min)
       }
       const dx = target - b.x

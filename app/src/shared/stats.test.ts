@@ -1,3 +1,4 @@
+import { sampleRecords } from './stats'
 import { describe, it, expect } from 'vitest'
 import { groupByMonth, topKeywords, ballsOfDay, pastMonths, keywordRange, carouselPage } from './stats'
 import type { AnswerRecord } from './types'
@@ -34,5 +35,22 @@ describe('stats', () => {
     expect(carouselPage(p, 2, 3)).toEqual({ visible: ['c', 'd', 'e'], start: 2, canPrev: true, canNext: false })
     expect(carouselPage(p, 9, 3)).toEqual({ visible: ['c', 'd', 'e'], start: 2, canPrev: true, canNext: false })
     expect(carouselPage(p, 1, 3)).toEqual({ visible: ['b', 'c', 'd'], start: 1, canPrev: true, canNext: true })
+  })
+})
+
+describe('sampleRecords', () => {
+  const now = new Date(2026, 11, 29)
+  const all = sampleRecords(now, [])
+
+  it('올해 1월부터 어제까지 달마다 채우고, 편지·일기 구슬도 섞인다', () => {
+    expect(new Set(all.map((r) => r.date.slice(0, 7))).size).toBe(12)
+    expect(all.every((r) => r.date >= '2026-01-01' && r.date < '2026-12-29')).toBe(true)
+    expect(new Set(all.map((r) => r.kind))).toEqual(new Set(['today', 'short', 'long']))
+    expect(new Set(all.map((r) => r.id)).size).toBe(all.length)
+  })
+
+  it('실제 기록이 있는 날은 비워 둔다', () => {
+    const day = all[0]
+    expect(sampleRecords(now, [day]).some((r) => r.date === day.date)).toBe(false)
   })
 })

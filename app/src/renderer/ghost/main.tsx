@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import '../common.css'
 import './ghost.css'
 import { App } from './App'
 

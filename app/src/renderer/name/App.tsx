@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAppState } from '../shared-ui/useAppState'
+import { Icon } from '../record/art'
 
 export function App(): JSX.Element {
   const st = useAppState()
@@ -18,25 +19,18 @@ export function App(): JSX.Element {
     window.api.closeSelf()
   }
   return (
-    <div className="win">
-      <div className="win-title">
-        <span>이름 짓기</span>
-        <button className="x-btn" onClick={() => window.api.closeSelf()}>×</button>
+    <div className="panel name">
+      <div className="panel-top">
+        <div className="q">이름 짓기</div>
+        <button className="close" aria-label="닫기" onClick={() => window.api.closeSelf()}><Icon name="x" /></button>
       </div>
-      <div className="win-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input
-          autoFocus
-          value={name}
-          maxLength={12}
-          placeholder="이름 입력"
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && save()}
-          style={{ border: '2px solid #111', borderRadius: 6, padding: '8px 10px', font: 'inherit', userSelect: 'text' }}
-        />
-        <div style={{ textAlign: 'right' }}>
-          <button className="btn-primary" disabled={!ok} onClick={save}>저장</button>
-        </div>
-      </div>
+      <div className="field-top">유령 이름<span className={name.length >= 10 ? 'max' : ''}>{name.length} / 10</span></div>
+      <input
+        className="field" autoFocus value={name} maxLength={10} placeholder="이름 입력"
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void save() }}
+      />
+      <div className="actions"><button className="btn-primary" disabled={!ok} onClick={save}>저장</button></div>
     </div>
   )
 }
