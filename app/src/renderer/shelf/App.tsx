@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LEVEL_LABELS } from '../../shared/types'
 import type { AnswerRecord, DuePlan, HubTab, Level } from '../../shared/types'
-import { KEYWORD_CHIPS } from '../../shared/tuning'
+import { DEV_ALWAYS_NOTES, KEYWORD_CHIPS } from '../../shared/tuning'
+import { sampleRecords } from '../../shared/stats'
 import { useAppState } from '../shared-ui/useAppState'
 import { Jar } from '../shared-ui/Jar'
 import { Orb } from '../shared-ui/Orb'
@@ -59,7 +60,7 @@ export function App(): JSX.Element {
       </div>
       <div className="hub-body">
         {tab === 'alerts' && <Alerts items={alerts} />}
-        {tab === 'shelf' && st && <Shelf records={st.records} />}
+        {tab === 'shelf' && st && <Shelf records={DEV_ALWAYS_NOTES ? [...sampleRecords(new Date(), st.records), ...st.records] : st.records} />}
         {tab === 'settings' && <SettingsTab />}
       </div>
     </div>
@@ -131,6 +132,7 @@ function Shelf({ records }: { records: AnswerRecord[] }): JSX.Element {
   const step = (n: number): void => setCursor(new Date(cursor.getFullYear() + (period === 'year' ? n : 0), cursor.getMonth() + (period === 'month' ? n : 0), 1))
   return (
     <>
+      {DEV_ALWAYS_NOTES && <p className="muted">개발버전: (예시) 구슬을 함께 보여줘요</p>}
       <div className="seg small">
         {([['month', '한 달'], ['year', '1년']] as const).map(([v, l]) => (
           <button key={v} aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>
@@ -156,9 +158,10 @@ function Month({ records, month, onDay }: { records: AnswerRecord[]; month: Date
   const blanks = month.getDay()
   const last = new Date(y, m + 1, 0).getDate()
   const range = keywordRange(ymOf(month), 'month', new Date())
-  const keywords = topKeywords(records, range.since, KEYWORD_CHIPS, range.until)
+  const keywords = topKeywords(records, range.since, Infinity, range.until)
     .map((k) => ({ ...k, tone: toneOf(records, k.keyword) }))
     .filter((k) => tone === 'all' || k.tone === tone)
+    .slice(0, KEYWORD_CHIPS)
   return (
     <>
       <div className="calendar">
