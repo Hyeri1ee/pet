@@ -7,6 +7,7 @@ import { LEVEL_LABELS, type DuePlan, type Level } from '../../shared/types'
 import { Orb } from '../shared-ui/Orb'
 import { Icon, NoteIcon, OptionArt } from './art'
 import { GhostFace } from '../ghost/Ghost'
+import { leaveWindow } from '../shared-ui/windowMotion'
 
 type Kind = 'short' | 'long'
 type Item = NonNullable<DuePlan['short']>
@@ -34,10 +35,10 @@ export function App(): JSX.Element {
     <div className="panel">
       <header className="panel-top">
         <div>
-          <div className="kicker"><NoteIcon kind={kind} />{TITLE[kind]}</div>
+          <div className="kicker"><NoteIcon kind={kind} size={32} />{TITLE[kind]}</div>
           {item?.isRetry && <div className="muted">{kind === 'short' ? '지난주' : '지난달'}에 못 한 질문 · 한 번 더</div>}
         </div>
-        <button className="close" aria-label="닫기" disabled={saving} onClick={() => window.api.closeSelf()}><Icon name="x" /></button>
+        <button className="close" aria-label="닫기" disabled={saving} onClick={() => void leaveWindow()}><Icon name="x" /></button>
       </header>
       {item === null && <p className="q">지금은 답할 질문이 없어요</p>}
       {expired && <p className="q">자정이 지나 이 질문은 사라졌어요. 다음에 다시 만나요.</p>}
@@ -61,7 +62,7 @@ function useSubmit(item: Item, onSaving: (v: boolean) => void): { busy: boolean;
       })
       // 창이 닫히기 전에 임시 저장을 지운다
       if (kind === 'long') await window.api.saveDiaryDraft(null)
-      window.api.finishRecord(level)
+      void leaveWindow(() => window.api.finishRecord(level, kind))
       return true
     } catch {
       setFailed(true)
@@ -74,7 +75,7 @@ function useSubmit(item: Item, onSaving: (v: boolean) => void): { busy: boolean;
 }
 
 const Failed = (): JSX.Element => <p className="error" role="alert">저장하지 못했어요. 다시 한 번 눌러 주세요.</p>
-const Defer = ({ disabled }: { disabled?: boolean }): JSX.Element => <button className="defer" disabled={disabled} onClick={() => window.api.closeSelf()}>다음에 할래</button>
+const Defer = ({ disabled }: { disabled?: boolean }): JSX.Element => <button className="defer" disabled={disabled} onClick={() => void leaveWindow()}>다음에 할래</button>
 
 interface CardProps { item: Item; onSaving: (v: boolean) => void }
 

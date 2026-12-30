@@ -5,9 +5,10 @@ import type { Settings } from './types'
 
 export const GHOST_SIZE: Record<Settings['size'], number> = { small: 68, normal: 84, large: 100 } // px 너비
 export const GHOST_RATIO = 0.83 // 높이 / 너비
+export const DRIFT_ROOM = 320 // 유령이 창 안에서 좌우로 떠다니는 폭. 창을 옮기지 않아야 움직임이 매끄럽다
 export const BODY_BOTTOM = 494 // 보통 배치: 창 위쪽 끝 ~ 유령 바닥
-export const STAGE_PAD = 6 // 뒤집은 배치: 창 위쪽 끝 ~ 유령 머리
-export const CARD_ROOM = 340 // 카드가 온전히 보이는 데 필요한 높이
+export const STAGE_PAD = 16 // 뒤집은 배치: 창 위쪽 끝 ~ 유령 머리(둥실 떠오를 자리 포함)
+export const CARD_ROOM = 382 // 카드가 온전히 보이는 데 필요한 높이
 
 /**
  * @param logicalY 보통 배치일 때의 창 y (저장·이동은 모두 이 좌표를 쓴다)

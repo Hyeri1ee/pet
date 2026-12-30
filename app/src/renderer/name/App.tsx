@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppState } from '../shared-ui/useAppState'
 import { Icon } from '../record/art'
+import { leaveWindow } from '../shared-ui/windowMotion'
 
 export function App(): JSX.Element {
   const st = useAppState()
@@ -16,13 +17,13 @@ export function App(): JSX.Element {
   const save = async (): Promise<void> => {
     if (!ok) return
     await window.api.setName(name.trim())
-    window.api.closeSelf()
+    void leaveWindow()
   }
   return (
     <div className="panel name">
       <div className="panel-top">
         <div className="q">이름 짓기</div>
-        <button className="close" aria-label="닫기" onClick={() => window.api.closeSelf()}><Icon name="x" /></button>
+        <button className="close" aria-label="닫기" onClick={() => void leaveWindow()}><Icon name="x" /></button>
       </div>
       <div className="field-top">유령 이름<span className={name.length >= 10 ? 'max' : ''}>{name.length} / 10</span></div>
       <input

@@ -2,20 +2,30 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../shared/types'
 import { Bubble } from './Bubble'
 import { Ghost } from './Ghost'
+import { MARBLE_UNIT } from '../shared-ui/Marble'
 import { Orb } from '../shared-ui/Orb'
+import { HELD, type Made } from './OrbInsert'
 import { QuestionFlow } from './QuestionFlow'
 import { useGhostBehavior } from './useGhostBehavior'
 import { useTalk } from './useTalk'
 import { BYE_SHOW_MS } from '../../shared/tuning'
-import type { Level } from '../../shared/types'
 import { GHOST_RATIO, GHOST_SIZE } from '../../shared/ghostLayout'
+
+// 유령·그림자·머리 위 알림은 나타난 때가 달라도 같은 박자로 둥실거려야 간격이 일정하다
+const FLOATING = ['float', 'follow', 'shadow']
+const syncFloat = (e: React.AnimationEvent): void => {
+  if (!FLOATING.includes(e.animationName)) return
+  for (const a of (e.target as Element).getAnimations()) {
+    if (a instanceof CSSAnimation && FLOATING.includes(a.animationName) && a.playState === 'running') a.startTime = 0
+  }
+}
 
 export function App(): JSX.Element {
   const [state, setState] = useState<AppState | null>(null)
   const [sleeping, setSleeping] = useState(false)
   const [busy, setBusy] = useState(false)
   const [offset, setOffset] = useState(0)
-  const [held, setHeld] = useState<Level | null>(null)
+  const [held, setHeld] = useState<Made | null>(null)
   const [expect, setExpect] = useState(false)
   const [askSignal, setAskSignal] = useState(0)
   const settings = state?.settings ?? null
@@ -38,6 +48,7 @@ export function App(): JSX.Element {
     onPet: () => { if (!busy) say('pet', 2500) }
   })
   const { flash } = beh
+  const cheer = useCallback((ms: number) => flash('happy', ms), [flash])
 
   // 시스템 이벤트
   useEffect(() => window.api.onIdle((idle) => {
@@ -84,14 +95,17 @@ export function App(): JSX.Element {
   const opacity = settings?.opacity ?? 1
 
   return (
-    <div className={flipped ? 'stage flipped' : 'stage'} style={{ opacity, '--gh': `${size * GHOST_RATIO}px` } as React.CSSProperties}>
-      <QuestionFlow onBusy={onBusy} setOffset={setOffset} setHeld={setHeld} askSignal={askSignal} setExpect={setExpect} />
+    <div className={flipped ? 'stage flipped' : 'stage'} onAnimationStart={syncFloat} style={{ opacity, '--gh': `${size * GHOST_RATIO}px` } as React.CSSProperties}>
+      <QuestionFlow onBusy={onBusy} setOffset={setOffset} setHeld={setHeld} cheer={cheer} askSignal={askSignal} setExpect={setExpect} />
       {talk.text && !busy && <Bubble>{talk.text}</Bubble>}
       <div className="mover" style={{ transform: `translateX(${offset}px)` }}>
         <div data-hit {...beh.handlers}>
           <Ghost mood={beh.mood} size={size} facing={beh.facing} expect={expect}>
             {held && (
-              <div className="held orb-pop"><Orb level={held} size={Math.round(size * 0.22)} /></div>
+              <div className="held">
+                <Orb level={held.level} variant={held.kind} size={Math.round(size * HELD[held.kind])} />
+                <div className="held-big"><Orb level={held.level} variant={held.kind} size={MARBLE_UNIT[held.kind]} /></div>
+              </div>
             )}
           </Ghost>
         </div>

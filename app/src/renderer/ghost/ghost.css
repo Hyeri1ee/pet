@@ -1,71 +1,120 @@
 * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
 body { background: transparent !important; }
-.stage { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 460px; height: 480px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
+/* 유령과 머리 위 알림 아이콘은 그대로 두고, 말풍선·쪽지만 줄인다 */
+#root { zoom: 1; }
+.sheet, .bubble { zoom: var(--ui-scale); }
+.stage { position: absolute; left: 50%; bottom: 6px; transform: translate3d(calc(-50% + var(--drift, 0px)), 0, 0); will-change: transform; width: 100%; height: 480px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
 .stage > * { pointer-events: auto; }
 .mover { position: relative; transition: transform 1.3s ease-in-out; display: flex; flex-direction: column; align-items: center; }
 .ghost-box { position: relative; cursor: grab; touch-action: none; }
 .ghost-box svg { display: block; overflow: visible; }
-.ghost-flip { transition: transform .15s; }
-.g-float { animation: float 2.6s ease-in-out infinite; }
-.mood-walk .g-float { animation: waddle .5s ease-in-out infinite; }
-.mood-sleep .g-float { animation: breathe 3.4s ease-in-out infinite; }
-.mood-surprised .g-float { animation: hop .35s ease-out 1; }
-.mood-happy .g-float { animation: wiggle .4s ease-in-out infinite; }
-.eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
-.note { font-size: 12px; opacity: 0; animation: note 3.2s ease-in-out infinite; }
-.zzz { font-weight: 700; opacity: 0; animation: zzz 2.6s ease-in infinite; }
+/* 둥실: 멈춰 있어도 떠다녀도 같은 박자로 이어진다. 떠다닐 때는 가는 쪽으로 살짝 기운다 */
+.g-float { position: relative; animation: float 2.8s ease-in-out infinite; }
+.g-float > svg { transition: transform .9s ease-in-out; }
+.mood-walk .g-float > svg { transform: rotate(calc(var(--dir) * 4deg)); }
+/* 머리 위 알림·말풍선: 따로 움직이지 않고, 둥실거리는 유령 머리와 늘 같은 간격을 지킨다(박자는 App 이 맞춘다) */
+.letter { animation: follow 2.8s ease-in-out infinite; }
+.stage .bubble { --zoom: var(--ui-scale); animation: pop .18s ease-out, follow 2.8s ease-in-out infinite; }
+/* 발밑 그림자: 올라가면 작아지고 내려오면 커진다 */
+.g-shadow { position: absolute; left: 21.5%; bottom: -5px; width: 57%; height: 5px; border-radius: 50%; background: rgb(31 19 21 / .12); animation: shadow 2.8s ease-in-out infinite; }
+/* 반응은 둥실거림(.g-float)을 끊지 않고 안쪽 그림에 얹는다. 끊으면 떠 있던 높이에서 툭 떨어진다 */
+.g-float > svg { transform-origin: 50% 90%; }
+.mood-surprised .g-float > svg { animation: hop .5s 1; }
+.mood-happy .g-float > svg { animation: wiggle .5s ease-in-out infinite; }
+.mood-sleep .g-float > svg { animation: breathe 3.4s ease-in-out infinite; }
+/* 잠들면 떠 있던 높이에서 멈춘다 */
+.stage:has(.mood-sleep) :is(.g-float, .g-shadow, .letter, .bubble) { animation-play-state: paused; }
+.eyes { animation: eyes 4.5s step-end infinite; }
+.lids { opacity: 0; animation: lids 4.5s step-end infinite; }
+.note { opacity: 0; animation: note 3.2s ease-in-out infinite; }
+.zzz { opacity: 0; animation: zzz 2.6s ease-in infinite; }
 .heart { opacity: 0; animation: heart 1.4s ease-out infinite; }
-@keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
-@keyframes waddle { 0%,100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-5px) rotate(4deg) } }
-@keyframes breathe { 0%,100% { transform: scale(1,1) } 50% { transform: scale(1.02,.97) } }
-@keyframes hop { 0% { transform: translateY(0) } 40% { transform: translateY(-14px) } 100% { transform: translateY(0) } }
-@keyframes wiggle { 0%,100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }
-@keyframes blink { 0%,94%,100% { transform: scaleY(1) } 97% { transform: scaleY(.1) } }
+@keyframes float { 0%,100% { transform: translateY(-3px) } 50% { transform: translateY(-13px) } }
+@keyframes follow { 0%,100% { translate: 0 calc(-3px / var(--zoom, 1)) } 50% { translate: 0 calc(-13px / var(--zoom, 1)) } }
+@keyframes shadow { 0%,100% { transform: scale(1) } 50% { transform: scale(.75) } }
+@keyframes breathe { 0%,100% { scale: 1 1 } 50% { scale: 1.02 .97 } }
+@keyframes hop { 0% { translate: 0 0; animation-timing-function: ease-out } 40% { translate: 0 -8px; animation-timing-function: ease-in-out } 100% { translate: 0 0 } }
+@keyframes wiggle { 0%,50%,100% { rotate: 0deg } 25% { rotate: -3deg } 75% { rotate: 3deg } }
+@keyframes eyes { 0%,100% { opacity: 1 } 95% { opacity: 0 } 98% { opacity: 1 } }
+@keyframes lids { 0%,100% { opacity: 0 } 95% { opacity: 1 } 98% { opacity: 0 } }
 @keyframes note { 0% { opacity: 0; transform: translate(0,6px) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(-6px,-16px) } }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0,6px) } 40% { opacity: 1 } 100% { opacity: 0; transform: translate(8px,-18px) } }
 @keyframes heart { 0% { opacity: 0; transform: translateY(6px) scale(.6) } 30% { opacity: 1 } 100% { opacity: 0; transform: translateY(-22px) scale(1.1) } }
 
-.bubble { position: relative; background: #fff; border: 1.5px solid var(--ink); border-radius: 18px; padding: 8px 16px; margin-bottom: 14px; max-width: 340px; min-width: 60px; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.45; animation: pop .18s ease-out; white-space: pre-line; }
-.bubble::after { content: ''; position: absolute; left: 50%; bottom: -6.5px; width: 10px; height: 10px; background: #fff; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
-.sheet { width: 440px; margin-bottom: 8px; padding: 18px; animation: pop .18s ease-out; }
-.sheet { max-height: 310px; overflow-y: auto; flex: none; }
+.bubble { position: relative; isolation: isolate; padding: calc(var(--space-8) + var(--stroke-ink)) calc(var(--space-12) + var(--stroke-ink)); margin-bottom: 14px; max-width: 340px; min-width: 60px; text-align: center; font: var(--label-15-medium); letter-spacing: var(--tracking-15); animation: pop .18s ease-out; white-space: pre-line; }
+.bubble svg { position: absolute; inset: 0; z-index: -1; overflow: visible; }
+.bubble path { fill: var(--fl-bg-bubble); stroke: var(--fl-fg-primary); stroke-width: var(--stroke-ink); stroke-linejoin: round; }
+/* 쪽지 카드: 유령 창은 552(카드 480 + 좌우 그림자 자리) + 떠다니는 자리. 높이는 뒤집힘 기준(CARD_ROOM 382) 안에 든다 */
+.sheet { width: 480px; max-height: 415px; overflow-y: auto; flex: none; margin-bottom: 19px; transform-origin: 50% 100%; animation: sheet-in .42s cubic-bezier(.32, .72, 0, 1); }
+.sheet.leaving { pointer-events: none; animation: sheet-out .26s cubic-bezier(.4, 0, .7, .2) forwards; }
+@keyframes sheet-in { 0% { transform: scale(.06); opacity: 0 } 25% { opacity: 1 } }
+@keyframes sheet-out { 60% { opacity: 1 } 100% { transform: scale(.06); opacity: 0 } }
 .sheet .panel-top { -webkit-app-region: no-drag; }
-.sheet .q { margin-bottom: 12px; }
-.sheet .actions { margin-top: 12px; }
-/* '맞아?' 확인창은 내용이 많아 촘촘하게: 큰 유령 위에서도 넘치지 않아야 한다 */
-.confirm { padding: 12px 18px; }
-.confirm .q { margin: 4px 0 8px; }
-.confirm .quote { padding: 6px 12px; margin-bottom: 8px; }
-.confirm .quote div { margin-top: 4px; }
-.confirm .cards .card { min-height: 66px; gap: 4px; padding: 6px 2px; }
-.confirm .actions { margin-top: 8px; }
-.quote { background: var(--fill); border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; font-weight: 700; }
-.quote div { display: flex; gap: 6px; margin-top: 6px; }
-.letter { position: relative; width: 52px; height: 52px; margin-bottom: 8px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; display: flex; align-items: center; justify-content: center; padding: 0; animation: bounce 1s ease-in-out infinite; }
-.letter .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; line-height: 20px; }
-@keyframes bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-9px) } }
+/* '맞아?' 확인창은 내용이 많아 간격만 조금 좁힌다: 큰 유령 위에서도 넘치지 않아야 한다 */
+.confirm { gap: var(--space-12); }
+.confirm .panel-top + .q { margin-top: calc(-1 * var(--space-12)); }
+.confirm .card { min-height: 0; }
+.quote { display: flex; flex-direction: column; gap: var(--space-12); background: var(--fl-bg-fill); border-radius: var(--radius-md); padding: var(--space-16); font: var(--body-17-medium); letter-spacing: var(--tracking-17); }
+.quote div { display: flex; gap: var(--space-8); }
+.quote div:empty { display: none; }
+.letter { position: relative; width: 48px; height: 48px; margin-bottom: 10px; border-radius: var(--radius-full); border: var(--stroke-ink) solid var(--fl-fg-primary); background: var(--fl-bg-surface); box-shadow: var(--shadow-raised); display: flex; align-items: center; justify-content: center; padding: 0; }
+.letter .badge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 var(--space-4); border: 2px solid #FFFFFF; border-radius: var(--radius-full); background: var(--fl-bg-critical); color: var(--fl-fg-on-solid); font: var(--caption-13-medium); }
 @keyframes pop { from { transform: scale(.85); opacity: 0 } to { transform: scale(1); opacity: 1 } }
 
-.jar { position: absolute; bottom: 0; left: calc(50% + 140px); animation: jarin .5s ease-out both; pointer-events: none; }
+.jar { position: absolute; z-index: 1; bottom: 0; transform-origin: 50% 100%; left: calc(50% + 140px); animation: jarin .5s ease-out both; pointer-events: none; }
 .jar.out { animation: jarout .6s ease-in both; }
 @keyframes jarin { from { transform: scale(.2); opacity: 0 } to { transform: scale(1); opacity: 1 } }
 @keyframes jarout { from { transform: scale(1); opacity: 1 } to { transform: scale(.1); opacity: 0 } }
-.orb-pop { animation: orbpop .5s ease-out both; }
-@keyframes orbpop { from { transform: scale(0) } 70% { transform: scale(1.2) } to { transform: scale(1) } }
+/* 구슬 탄생 효과(Figma MarbleBurst): 유령 머리 위 한 점을 중심으로 퍼진다. --t0 터지는 순간, --out 손으로 내려가는 순간 */
+.stage > .burst { position: absolute; z-index: -1; left: 50%; bottom: calc(var(--gh) + 10px + var(--lift) * var(--ui-scale)); width: 0; height: 0; scale: var(--ui-scale); pointer-events: none; }
+.flipped > .burst { bottom: auto; top: calc(var(--gh) + 10px + var(--lift) * var(--ui-scale)); }
+.burst > *, .b-light > * { position: absolute; }
+.b-light { animation: b-fade .35s ease-in var(--out) forwards; }
+.b-rays { left: -130px; top: -130px; width: 260px; height: 260px; animation: b-spread .8s cubic-bezier(.2, .8, .2, 1) var(--t0) both; }
+.b-rays svg { display: block; overflow: visible; filter: blur(2px); animation: b-spin 8s linear infinite reverse; }
+.b-rays svg.back { animation-duration: 6s; animation-direction: normal; }
+.b-glow { translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #FFF6CF 20%, rgb(255 221 115 / .75) 50%, rgb(255 197 61 / 0)); animation: b-spread .6s cubic-bezier(.2, .8, .2, 1) var(--t0) both; }
+/* 후광의 빛결: 고르지 않은 밝기로 돌아야 도는 것이 보인다 */
+.b-glow::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgb(255 184 28 / 0) 0%, rgb(255 184 28 / .8) 6%, rgb(255 184 28 / 0) 14% 22%, rgb(255 184 28 / .55) 30%, rgb(255 184 28 / 0) 36%, rgb(255 184 28 / .9) 45%, rgb(255 184 28 / 0) 55%, rgb(255 184 28 / .5) 62%, rgb(255 184 28 / 0) 68%, rgb(255 184 28 / .85) 78%, rgb(255 184 28 / 0) 87%, rgb(255 184 28 / .45) 93%, rgb(255 184 28 / 0) 100%); mask: radial-gradient(closest-side, #000 35%, transparent 96%); animation: b-spin 5s linear infinite; }
+.b-dot, .b-star { margin: 0; translate: calc(-50% + var(--x)) calc(-50% + var(--y)); }
+.b-dot { border-radius: 50%; filter: blur(.5px); animation: b-dot 1.5s cubic-bezier(.15, .8, .3, 1) both, b-blink .8s ease-in-out infinite; }
+.b-star { animation: b-star .7s cubic-bezier(.15, .8, .3, 1) both; }
+.b-star::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 215 102 / .9), rgb(255 197 61 / 0)); }
+.b-star svg { position: relative; display: block; overflow: visible; animation: b-twinkle .8s ease-in-out infinite; }
+.b-gather { width: 5px; height: 5px; border-radius: 50%; background: #FFCB3D; filter: blur(.5px); animation: b-gather .5s cubic-bezier(.6, 0, .9, .4) both; }
+.b-flash { left: -80px; top: -80px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(closest-side, #fff 45%, rgb(255 246 207 / 0)); animation: b-flash .5s ease-out var(--t0) both; }
+.b-marble { translate: -50% -50%; animation: b-pop .55s var(--t0) both; }
+@keyframes b-spread { from { scale: .15; opacity: 0 } }
+@keyframes b-spin { to { rotate: 360deg } }
+@keyframes b-fade { to { opacity: 0 } }
+@keyframes b-dot { 0% { translate: -50% -50%; opacity: 0 } 25% { opacity: 1 } 70% { opacity: 1 } 100% { translate: calc(-50% + var(--x)) calc(-50% + var(--y) + 10px); opacity: .25 } }
+@keyframes b-star { from { translate: calc(-50% + var(--x) * .3) calc(-50% + var(--y) * .3); scale: 0; rotate: -60deg } }
+@keyframes b-twinkle { 0%, 100% { scale: 1.15; rotate: 0deg; opacity: 1 } 50% { scale: .25; rotate: 45deg; opacity: .3 } }
+@keyframes b-blink { 0%, 100% { scale: 1.3 } 50% { scale: .3 } }
+@keyframes b-gather { 0% { translate: calc(-50% + var(--x)) calc(-50% + var(--y)); opacity: 0 } 30% { opacity: 1 } 100% { translate: -50% -50%; opacity: 0 } }
+@keyframes b-flash { 0% { scale: .2; opacity: 0 } 25% { opacity: 1 } 100% { scale: 1.5; opacity: 0 } }
+@keyframes b-pop { 0% { scale: 0; animation-timing-function: ease-out } 45% { scale: 1.2; animation-timing-function: ease-in-out } 72% { scale: .94; animation-timing-function: ease-in-out } 100% { scale: 1 } }
+
 .held { position: absolute; right: -6px; bottom: 10%; }
-.flyorb { position: absolute; left: calc(50% + 100px + var(--jw) / 2 - var(--orb) / 2); bottom: calc(40px + var(--jw) * .15 - var(--orb) / 2); animation: drop .8s ease-in-out both; pointer-events: none; }
-@keyframes drop { 0% { transform: translate(0,0) scale(1) } 45% { transform: translate(26px,-34px) scale(1) } 100% { transform: translate(40px,40px) scale(.7) } }
+/* 머리 위 큰 구슬의 선 굵기에서 작은 구슬의 굵기로 넘어가는 동안만 겹쳐 보인다 */
+.held-big { position: absolute; inset: 0; opacity: 0; }
+.held-big svg { width: 100%; height: 100%; }
+.jar svg { position: absolute; left: 0; bottom: 0; }
+.jar-orb { position: absolute; left: 0; bottom: 0; }
+.jar-orb svg { position: static; }
 .sparkle { position: absolute; right: -8px; top: -4px; font-size: 14px; animation: sp 1s ease-in-out infinite; }
 @keyframes sp { 0%,100% { opacity: .2 } 50% { opacity: 1 } }
 
 /* 유령 위에 자리가 없을 때: 유령을 맨 위에, 말풍선·카드는 아래에 */
-.stage.flipped { top: 6px; bottom: auto; flex-direction: column-reverse; }
+.stage.flipped { top: 16px; bottom: auto; flex-direction: column-reverse; }
 .flipped .bubble { margin: 14px 0 0; }
-.flipped .bubble::after { bottom: auto; top: -6.5px; transform: translateX(-50%) rotate(225deg); }
+.flipped .bubble svg { transform: scaleY(-1); }
 .flipped .letter { margin: 8px 0 0; }
-.flipped .sheet { margin: 8px 0 0; }
-.flipped .jar { bottom: auto; top: calc(var(--gh) - var(--jw) * 1.25); }
-.flipped .flyorb { bottom: auto; top: calc(var(--gh) - 40px - var(--jw) * .15 - var(--orb) / 2); }
+.flipped .sheet { margin: 8px 0 0; transform-origin: 50% 0; }
+/* 유령이 창 맨 위에 있으면 헤딩할 자리가 없어서, 구슬을 넣는 동안만 내려온다 */
+.stage.flipped .mover { top: 0; transition: transform 1.3s ease-in-out, top .8s ease-in-out; }
+.stage.flipped:has(.jar:not(.out)) .mover { top: 72px; }
+.flipped .jar { bottom: auto; top: calc(var(--gh) + 72px); translate: 0 -100%; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

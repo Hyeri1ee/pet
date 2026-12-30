@@ -5,7 +5,7 @@ import { computeDue, applyAnswer, applyMissed, syncProfile, todayStr } from '../
 import { extractKeywords } from '../shared/keywords'
 import { getState, mutate, saveState, onChange } from './store'
 import {
-  getGhostWindow, getBounds, moveGhost, savePosition, openShelf, openSettings, openName,
+  getGhostWindow, getBounds, moveGhost, setDrift, savePosition, openShelf, openSettings, openName,
   hideGhost, showGhost, isHidden, openRecord, openAlerts, closeRecord
 } from './windows'
 import { showContextMenu } from './menu'
@@ -151,9 +151,9 @@ export function setupIpc(): void {
   on('openSettings', () => openSettings())
   on('openName', () => openName())
   on('openRecord', (_e, kind: 'short' | 'long') => openRecord(kind))
-  on('finishRecord', (e, level: number) => {
+  on('finishRecord', (e, level: number, kind: 'short' | 'long') => {
     BrowserWindow.fromWebContents(e.sender)?.close()
-    sendGhost('orb', level)
+    sendGhost('orb', level, kind)
   })
   on('closeSelf', (e) => {
     const w = BrowserWindow.fromWebContents(e.sender)
@@ -164,6 +164,7 @@ export function setupIpc(): void {
   on('showGhost', () => showGhost())
   on('showContextMenu', () => showContextMenu())
   on('moveWindow', (_e, x: number, y: number) => moveGhost(x, y))
+  on('setDrift', (_e, x: number) => setDrift(x))
   on('setIgnoreMouse', (_e, ignore: boolean) => {
     getGhostWindow()?.setIgnoreMouseEvents(ignore, ignore ? { forward: true } : undefined)
   })

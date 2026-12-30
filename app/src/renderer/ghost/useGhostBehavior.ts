@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VisualMood } from './Ghost'
+import { DRIFT_ROOM } from '../../shared/ghostLayout'
 import { createClickGate } from '../../shared/clickGate'
 import { CLICK_GATE_MS, FALL_MS, GRAVITY_SNAP_PX } from '../../shared/tuning'
+
+// 둥실 떠다니기: 천천히 빨라졌다가 도착할 때 천천히 느려진다
+const DRIFT_SPEED = 20 // 가장 빠를 때 초당 px
+const DRIFT_EASE_S = 0.6 // 속도가 따라붙는 데 걸리는 시간(초)
+const DRIFT_SLOW_PX = 30 // 도착 전 이만큼 남으면 느려진다
+const DRIFT_MIN_PX = 60 // 이보다 가까운 곳으로는 떠나지 않는다
 
 interface Opts {
   walk: boolean
   gravity: boolean
-  busy: boolean // 질문/구슬 연출 중이면 걷지 않음
+  busy: boolean // 질문/구슬 연출 중이면 떠다니지 않음
   sleeping: boolean
   onClickPart: (part: 'head' | 'body') => void
   onPet: () => void
@@ -14,7 +21,7 @@ interface Opts {
 
 type Bounds = Awaited<ReturnType<Window['api']['getBounds']>>
 
-/** 걷기·드래그·클릭·쓰다듬기. 창 이동은 api.moveWindow */
+/** 떠다니기·드래그·클릭·쓰다듬기. 창 이동은 api.moveWindow */
 export function useGhostBehavior(o: Opts) {
   const opts = useRef(o)
   opts.current = o
@@ -40,39 +47,62 @@ export function useGhostBehavior(o: Opts) {
     onDouble: () => window.api.openAlerts()
   }))
 
-  // 걷기 루프
+  // 떠다니기 루프. 창은 그대로 두고 창 안에서 .stage 만 민다: 창을 1px 씩 옮기면 뚝뚝 끊겨 보인다
+  const drift = useRef(0)
   useEffect(() => {
     let target: number | null = null
-    let pauseUntil = Date.now() + 3000
+    let pauseUntil = performance.now() + 3000
     let isWalking = false
-    let alive = true
+    let speed = 0
+    let last = performance.now()
+    let sent = 0
+    let raf = 0
     const setW = (w: boolean): void => {
       if (w !== isWalking) { isWalking = w; setWalking(w) }
     }
-    const tick = async (): Promise<void> => {
+    const put = (x: number): void => {
+      drift.current = x
+      document.querySelector<HTMLElement>('.stage')?.style.setProperty('--drift', `${x}px`)
+    }
+    const stop = (now: number, rest: number): void => {
+      if (isWalking) { put(Math.round(drift.current)); window.api.setDrift(drift.current) } // 멈추면 픽셀에 맞춰 또렷하게
+      target = null
+      speed = 0
+      pauseUntil = Math.max(pauseUntil, now + rest)
+      setW(false)
+    }
+    const tick = (now: number): void => {
+      raf = requestAnimationFrame(tick)
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
       const { walk, busy, sleeping } = opts.current
-      if (!bounds.current) bounds.current = await window.api.getBounds()
-      if (!alive || drag.current) return
       const b = bounds.current
-      if (!walk || busy || sleeping) { setW(false); target = null; return }
-      const now = Date.now()
+      if (!b) return
+      if (!walk || busy || sleeping || drag.current) { stop(now, 1500); return }
       if (target === null) {
-        setW(false)
         if (now < pauseUntil) return
         const half = (document.querySelector<HTMLElement>('.ghost-box')?.offsetWidth ?? 84) / 2
-        const min = b.work.x - (b.w / 2 - half)
-        const max = b.work.x + b.work.w - (b.w / 2 + half)
-        target = min + Math.random() * Math.max(0, max - min)
+        const home = b.x + b.w / 2
+        const min = Math.max(-DRIFT_ROOM, b.work.x + half - home)
+        const max = Math.min(DRIFT_ROOM, b.work.x + b.work.w - half - home)
+        const to = min + Math.random() * Math.max(0, max - min)
+        if (Math.abs(to - drift.current) < DRIFT_MIN_PX) return // 다음 프레임에 다시 고른다
+        target = to
+        setFacing(to > drift.current ? 1 : -1)
+        setW(true)
       }
-      const dx = target - b.x
-      if (Math.abs(dx) <= 2) { target = null; pauseUntil = now + 4000 + Math.random() * 9000; setW(false); return }
-      setW(true)
-      setFacing(dx > 0 ? 1 : -1)
-      b.x += Math.sign(dx) * Math.min(2, Math.abs(dx))
-      window.api.moveWindow(Math.round(b.x), b.y)
+      const dx = target - drift.current
+      if (Math.abs(dx) < 0.5) { stop(now, 4000 + Math.random() * 9000); return }
+      const want = DRIFT_SPEED * Math.max(0.1, Math.min(1, Math.abs(dx) / DRIFT_SLOW_PX))
+      speed += (want - speed) * (1 - Math.exp(-dt / DRIFT_EASE_S))
+      put(drift.current + Math.sign(dx) * Math.min(speed * dt, Math.abs(dx)))
+      if (now - sent > 200) { sent = now; window.api.setDrift(Math.round(drift.current)) }
     }
-    const id = window.setInterval(() => { void tick() }, 40)
-    return () => { alive = false; window.clearInterval(id) }
+    put(0)
+    window.api.setDrift(0)
+    void window.api.getBounds().then((b) => { bounds.current ??= b })
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
   }, [])
 
   const onPointerDown = useCallback(async (e: React.PointerEvent) => {
@@ -130,7 +160,7 @@ export function useGhostBehavior(o: Opts) {
       const startY = y
       if (opts.current.gravity && y > ground - GRAVITY_SNAP_PX) y = ground
       b.y = y
-      window.api.savePosition(Math.round(b.x), Math.round(y))
+      window.api.savePosition(Math.round(b.x + drift.current + DRIFT_ROOM), Math.round(y)) // 다시 켜면 유령이 있던 자리에서 시작
       if (y === startY) window.api.moveWindow(Math.round(b.x), Math.round(y))
       else {
         // 낙하: ease-in(가속)으로 바닥까지

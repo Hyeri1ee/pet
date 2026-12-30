@@ -1,33 +1,39 @@
-import { LEVEL_COLORS, LEVEL_STROKES } from '../../shared/types'
-import type { Level } from '../../shared/types'
-
-export type OrbVariant = 'today' | 'short' | 'long'
+import { useId } from 'react'
+import type { Level, QuestionKind } from '../../shared/types'
+import { MARBLE_UNIT, MarbleArt, MarbleDefs } from './Marble'
 
 interface Props {
   level?: Level | null // null/undefined = 빈 구슬
   size?: number
-  variant?: OrbVariant
+  variant?: QuestionKind
   title?: string
 }
 
-/** Figma Marble: 오늘 = 유리구슬, 편지 = 물결 무늬, 일기 = 반짝이는 큰 젤리 */
+// Figma 는 작은 구슬일수록 선을 상대적으로 굵게 쓴다(18→1.6 · 36→2.4, 24→1.75 · 48→2.5, 36→2 · 72→3.05)
+const LINE: Record<QuestionKind, (px: number) => number> = {
+  today: (px) => 0.8 + px * 0.0444,
+  short: (px) => 1 + px * 0.03125,
+  long: (px) => 0.95 + px * 0.0292
+}
+
+/** Figma Marble: 쪽지 = 유리구슬, 편지 = 물결 띠, 일기 = 반짝이는 큰 구슬 */
 export function Orb({ level, size = 24, variant = 'today', title }: Props): JSX.Element {
+  const prefix = useId().replace(/:/g, '')
+  if (!level) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: 'none' }}>
+        {title ? <title>{title}</title> : null}
+        <circle cx="12" cy="12" r="10" fill="none" style={{ stroke: 'var(--fl-stroke-empty)' }} strokeWidth="2" strokeDasharray="3 2.6" />
+      </svg>
+    )
+  }
+  const unit = MARBLE_UNIT[variant]
+  const k = unit / size
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: 'none' }}>
+    <svg width={size} height={size} viewBox={`0 0 ${unit} ${unit}`} style={{ display: 'block', flex: 'none', overflow: 'visible' }}>
       {title ? <title>{title}</title> : null}
-      {level ? (
-        <>
-          <circle cx="12" cy="12" r="10.5" fill={LEVEL_COLORS[level]} stroke={LEVEL_STROKES[level]} strokeWidth="1.6" />
-          <path d="M3.5 14.5a9 9 0 0 0 17 0c-3 3-14 3-17 0z" fill="#fff" opacity=".35" />
-          {variant !== 'today' && (
-            <path d="M3 13q2.2-3 4.500 0t4.500 0 4.500 0 4.500 0c-.5 5-4.500 8.500-9 8.500S3.500 18 3 13z" fill="#fff" opacity=".55" />
-          )}
-          <ellipse cx="8.5" cy="7.5" rx="3.2" ry="2" fill="#fff" opacity=".75" transform="rotate(-30 8.5 7.5)" />
-          {variant === 'long' && <path d="M16.500 4.500l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="#fff" />}
-        </>
-      ) : (
-        <circle cx="12" cy="12" r="10" fill="none" stroke="#C4C4C4" strokeWidth="1.4" strokeDasharray="3 2.6" />
-      )}
+      <defs><MarbleDefs prefix={prefix} kind={variant} level={level} /></defs>
+      <MarbleArt prefix={prefix} kind={variant} level={level} line={LINE[variant](size) * k} shine={(1.35 + size * 0.03) * k} />
     </svg>
   )
 }

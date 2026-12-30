@@ -1,0 +1,110 @@
+/*
+ * 디자인 토큰. Figma '퇴근유령 Design › UI 디자인_To be' 의 변수·글자 스타일·효과 스타일을 그대로 옮긴 값.
+ * 이름은 Figma 이름의 '/' 를 '-' 로 바꾼 것(fl/bg/fill → --fl-bg-fill).
+ * 화면 CSS 에서는 색·크기를 직접 적지 말고 여기 있는 이름만 쓴다.
+ */
+@font-face {
+  font-family: 'Pretendard';
+  src: url('./assets/fonts/PretendardVariable.woff2') format('woff2');
+  font-weight: 45 920;
+  font-display: block;
+}
+
+:root {
+  /* Floating / 글자 */
+  --fl-fg-primary: #1F1315;
+  --fl-fg-secondary: rgb(31 19 21 / .62);
+  --fl-fg-tertiary: rgb(31 19 21 / .42);
+  --fl-fg-disabled: rgb(31 19 21 / .26);
+  --fl-fg-on-solid: #FFFFFF;
+  --fl-fg-critical: #D92D3A;
+  /* Floating / 면 */
+  --fl-bg-window: rgb(255 255 255 / .80);
+  --fl-bg-surface: rgb(255 255 255 / .72);
+  --fl-bg-surface-hover: rgb(255 255 255 / .95);
+  --fl-bg-bubble: #FFFFFF;
+  --fl-bg-fill: rgb(31 19 21 / .05);
+  --fl-bg-fill-hover: rgb(31 19 21 / .08);
+  --fl-bg-fill-pressed: rgb(31 19 21 / .12);
+  --fl-bg-selected: #FFFFFF;
+  --fl-bg-selected-weak: rgb(31 19 21 / .10);
+  --fl-bg-solid: #1F1315;
+  --fl-bg-solid-hover: #3A3134;
+  --fl-bg-solid-pressed: #000000;
+  --fl-bg-control-off: rgb(31 19 21 / .18);
+  --fl-bg-positive: #2DB550;
+  --fl-bg-disabled: rgb(31 19 21 / .05);
+  --fl-bg-critical: #D92D3A;
+  /* Floating / 선 */
+  --fl-stroke-subtle: rgb(31 19 21 / .08);
+  --fl-stroke-default: rgb(31 19 21 / .16);
+  --fl-stroke-strong: #1F1315;
+  --fl-stroke-focus: #1F1315;
+  --fl-stroke-glass: rgb(255 255 255 / .90);
+  --fl-stroke-empty: rgb(31 19 21 / .20);
+  /* 구슬 5단계 */
+  --color-level-very-good-solid: #3D97F2;
+  --color-level-good-solid: #45BD5C;
+  --color-level-normal-solid: #FFCB2E;
+  --color-level-bad-solid: #FF8A2E;
+  --color-level-very-bad-solid: #EC3F46;
+  --fl-level-very-good-weak: rgb(61 151 242 / .16);
+  --fl-level-good-weak: rgb(69 189 92 / .16);
+  --fl-level-normal-weak: rgb(255 203 46 / .16);
+  --fl-level-bad-weak: rgb(255 138 46 / .16);
+  --fl-level-very-bad-weak: rgb(236 63 70 / .16);
+  /* 키워드 감정 */
+  --color-sentiment-good-solid: #45BD5C;
+  --color-sentiment-good-strong: #1F7A36;
+  --color-sentiment-neutral-solid: #FFCB2E;
+  --color-sentiment-neutral-strong: #8A6200;
+  --color-sentiment-bad-solid: #EC3F46;
+  --color-sentiment-bad-strong: #B81F27;
+  --fl-sentiment-good-weak: var(--fl-level-good-weak);
+  --fl-sentiment-neutral-weak: var(--fl-level-normal-weak);
+  --fl-sentiment-bad-weak: var(--fl-level-very-bad-weak);
+
+  /* 간격 · 모서리 · 크기 */
+  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-12: 12px;
+  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px;
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px; --radius-window: 28px; --radius-full: 9999px;
+  --size-control-sm: 40px; --size-control-md: 48px; --size-icon-sm: 20px; --size-icon-md: 24px;
+  --stroke-1: 1px; --stroke-2: 2px; --stroke-ink: 1.5px; --stroke-floating: 1.5px;
+
+  /* 글자 스타일: font 와 letter-spacing 을 짝으로 쓴다 */
+  --font-family: 'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --title-24-bold: 700 24px/32px var(--font-family);
+  --heading-20-bold: 700 20px/28px var(--font-family);
+  --body-17-regular: 400 17px/26px var(--font-family);
+  --body-17-medium: 500 17px/26px var(--font-family);
+  --body-17-semibold: 600 17px/26px var(--font-family);
+  --label-15-regular: 400 15px/22px var(--font-family);
+  --label-15-medium: 500 15px/22px var(--font-family);
+  --label-15-semibold: 600 15px/22px var(--font-family);
+  --caption-13-medium: 500 13px/18px var(--font-family);
+  --tracking-24: -.023em; --tracking-20: -.012em; --tracking-17: 0; --tracking-15: .0096em; --tracking-13: .0194em;
+
+  /* 효과 스타일 */
+  --shadow-raised: 0 1px 3px rgb(31 18 20 / .16);
+  --shadow-floating: 0 2px 6px rgb(34 29 30 / .06), 0 20px 48px -4px rgb(34 29 30 / .14);
+  --blur-floating: blur(32px);
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--fl-stroke-focus);
+
+  /* 앱 화면 배율(Figma 변수 scale/ui): Figma 값은 그대로 두고 한꺼번에 줄여 보여 준다. src/shared/windowFrame.ts 의 UI_SCALE 과 같은 값 */
+  --ui-scale: .88;
+
+  /*
+   * 앱에만 있는 값
+   * Electron 투명 창은 창 뒤의 바탕화면을 흐리게 할 수 없다(backdrop-filter 는 웹 화면 안에서만 동작).
+   * 80% 흰색만 깔면 뒤 글자가 비쳐 읽기 어려우므로, 피그마에서 블러를 거친 뒤 보이는 색을 거의 불투명하게 쓴다.
+   */
+  --window-surface: rgb(247 247 249 / .97);
+  /* 그림자가 창 끝에서 잘리지 않게 비워 두는 자리. src/shared/windowFrame.ts 와 같은 값 */
+  --window-inset: 16px 36px 48px;
+}
+
+[data-level='5'] { --lv: var(--color-level-very-good-solid); --lv-weak: var(--fl-level-very-good-weak); }
+[data-level='4'] { --lv: var(--color-level-good-solid); --lv-weak: var(--fl-level-good-weak); }
+[data-level='3'] { --lv: var(--color-level-normal-solid); --lv-weak: var(--fl-level-normal-weak); }
+[data-level='2'] { --lv: var(--color-level-bad-solid); --lv-weak: var(--fl-level-bad-weak); }
+[data-level='1'] { --lv: var(--color-level-very-bad-solid); --lv-weak: var(--fl-level-very-bad-weak); }

@@ -1,10 +1,11 @@
 import { app, BrowserWindow, screen, shell } from 'electron'
 import { join } from 'path'
 import { getState, mutate, onChange } from './store'
-import { BODY_BOTTOM, GHOST_RATIO, GHOST_SIZE, ghostShift } from '../shared/ghostLayout'
+import { BODY_BOTTOM, DRIFT_ROOM, GHOST_RATIO, GHOST_SIZE, ghostShift } from '../shared/ghostLayout'
+import { framed } from '../shared/windowFrame'
 import type { HubTab } from '../shared/types'
 
-export const GHOST_W = 480
+export const GHOST_W = 552 + DRIFT_ROOM * 2 // 쪽지 카드 480 + 좌우 그림자 자리 36씩 + 떠다니는 자리
 export const GHOST_H = 500
 // 유령 몸통 기준 제한: 창은 화면 밖으로 나가도 몸통은 화면 안 어디든 갈 수 있게 한다.
 // 저장·이동 좌표(logical)는 '유령이 창 바닥에 있는 보통 배치' 기준이고,
@@ -15,6 +16,8 @@ function body(): { w: number; h: number; halfW: number; topGap: number } {
   return { w, h, halfW: w * 0.42, topGap: BODY_BOTTOM - h }
 }
 let shift = 0
+let drift = 0 // 유령이 창 가운데에서 떠난 거리(화면이 알려 준다)
+export const setDrift = (x: number): void => { drift = x }
 
 let ghostWin: BrowserWindow | null = null
 let watching = false
@@ -35,13 +38,13 @@ export function getGhostWindow(): BrowserWindow | null {
 }
 
 const workAt = (x: number, y: number): Electron.Rectangle =>
-  screen.getDisplayNearestPoint({ x: Math.round(x + GHOST_W / 2), y: Math.round(y + BODY_BOTTOM - body().h / 2) }).workArea
+  screen.getDisplayNearestPoint({ x: Math.round(x + GHOST_W / 2 + drift), y: Math.round(y + BODY_BOTTOM - body().h / 2) }).workArea
 
 function clampToWork(x: number, y: number): { x: number; y: number } {
   const w = workAt(x, y)
   const { halfW, topGap } = body()
   return {
-    x: Math.min(Math.max(x, w.x - (GHOST_W / 2 - halfW)), w.x + w.width - (GHOST_W / 2 + halfW)),
+    x: Math.min(Math.max(x, w.x - (GHOST_W / 2 + drift - halfW)), w.x + w.width - (GHOST_W / 2 + drift + halfW)),
     y: Math.min(Math.max(y, w.y - topGap), w.y + w.height - GHOST_H)
   }
 }
@@ -62,11 +65,12 @@ function place(win: BrowserWindow, x: number, y: number): void {
 }
 
 export function createGhostWindow(): BrowserWindow {
+  drift = 0
   const wa = screen.getPrimaryDisplay().workArea
   const saved = getState().ghost.position
   const pos = saved
-    ? clampToWork(saved.x, saved.y)
-    : { x: wa.x + wa.width - GHOST_W - 40, y: wa.y + wa.height - GHOST_H }
+    ? clampToWork(saved.x - DRIFT_ROOM, saved.y)
+    : { x: wa.x + wa.width - GHOST_W + DRIFT_ROOM - 40, y: wa.y + wa.height - GHOST_H }
   const win = new BrowserWindow({
     x: Math.round(pos.x),
     y: Math.round(pos.y),
@@ -128,11 +132,12 @@ export function getBounds(): {
   h: number
   work: { x: number; y: number; w: number; h: number }
   flipped: boolean
+  drift: number
 } {
   const w = getGhostWindow()
   const b = w ? logicalBounds(w) : { x: 0, y: 0, width: GHOST_W, height: GHOST_H }
   const wa = workAt(b.x, b.y)
-  return { x: b.x, y: b.y, w: b.width, h: b.height, work: { x: wa.x, y: wa.y, w: wa.width, h: wa.height }, flipped: shift > 0 }
+  return { x: b.x, y: b.y, w: b.width, h: b.height, work: { x: wa.x, y: wa.y, w: wa.width, h: wa.height }, flipped: shift > 0, drift }
 }
 
 /** 유령 옆(왼쪽, 공간 없으면 오른쪽)에 하단을 맞춰 배치. 유령 창이 없으면 null(기본 중앙) */
@@ -141,8 +146,8 @@ function placeBesideGhost(w: number, h: number): { x: number; y: number } | null
   if (!g) return null
   const b = logicalBounds(g)
   const wa = workAt(b.x, b.y)
-  const cx = b.x + b.width / 2
-  const half = body().w / 2 + 12 // 유령 몸통 반폭 + 여백
+  const cx = b.x + b.width / 2 + drift
+  const half = body().w / 2 - 8 // 유령 몸통 반폭. 패널과의 간격은 창 안쪽 그림자 자리가 만든다
   let x = cx - half - w
   if (x < wa.x) x = cx + half
   x = Math.min(Math.max(x, wa.x), wa.x + wa.width - w)
@@ -194,8 +199,8 @@ function openHub(tab: HubTab): void {
   if (ex && !ex.isDestroyed()) ex.webContents.send('tab', tab)
   const g = getGhostWindow()
   const display = g ? screen.getDisplayMatching(logicalBounds(g)) : screen.getPrimaryDisplay()
-  const height = Math.min(680, display.workArea.height)
-  openSub('hub', 'shelf', { width: 500, height, title: '퇴근유령' }, tab)
+  const hub = framed(480, 780)
+  openSub('hub', 'shelf', { ...hub, height: Math.min(hub.height, display.workArea.height), title: '퇴근유령' }, tab)
 }
 export const openAlerts = (): void => openHub('alerts')
 export const openShelf = (): void => openHub('shelf')
@@ -206,13 +211,13 @@ export function openRecord(kind: 'short' | 'long'): void {
     ex.focus()
     return
   }
-  openSub('record', 'record', { width: 480, height: 520, title: kind === 'short' ? '이번 주의 편지' : '이번 달의 일기' }, kind)
+  openSub('record', 'record', { ...framed(480, 464), title: kind === 'short' ? '이번 주의 편지' : '이번 달의 일기' }, kind)
 }
 export function closeRecord(): void {
   const w = subWins.record
   if (w && !w.isDestroyed()) w.close()
 }
-export const openName = (): void => openSub('name', 'name', { width: 360, height: 230, title: '이름 짓기' })
+export const openName = (): void => openSub('name', 'name', { ...framed(480, 257), title: '이름 짓기' })
 
 export function showGhost(): void {
   mutate((s) => {

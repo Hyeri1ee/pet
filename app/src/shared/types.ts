@@ -132,8 +132,8 @@ export interface Api {
   /** 편지·일기 창 열기 (유령 창 → main) */
   openRecord(kind: 'short' | 'long'): void
   /** 답 저장이 끝난 창 → 유령이 구슬을 병에 넣는다 */
-  finishRecord(level: Level): void
-  onOrb(cb: (level: Level) => void): () => void
+  finishRecord(level: Level, kind: QuestionKind): void
+  onOrb(cb: (level: Level, kind: QuestionKind) => void): () => void
   onDueChanged(cb: () => void): () => void
   updateSettings(patch: Partial<Settings>): Promise<void>
   setName(name: string): Promise<void>
@@ -152,10 +152,11 @@ export interface Api {
   showGhost(): void
   showContextMenu(): void
   // 유령 창 제어
-  getBounds(): Promise<{ x: number; y: number; w: number; h: number; work: { x: number; y: number; w: number; h: number }; flipped: boolean }>
+  getBounds(): Promise<{ x: number; y: number; w: number; h: number; work: { x: number; y: number; w: number; h: number }; flipped: boolean; drift: number }>
   onFlip(cb: (flipped: boolean) => void): () => void // 위에 자리가 없으면 카드를 유령 아래에
   moveWindow(x: number, y: number): void
   setIgnoreMouse(ignore: boolean): void // true면 클릭 통과(forward)
+  setDrift(x: number): void // 유령이 창 가운데에서 떠난 거리
   savePosition(x: number, y: number): void
   // 시스템 이벤트 (main → renderer)
   onIdle(cb: (idle: boolean) => void): () => void
@@ -170,11 +171,11 @@ declare global {
 }
 
 export const LEVEL_COLORS: Record<Level, string> = {
-  5: '#3D8FF0', // 매우 좋음 파랑
-  4: '#3EBB57', // 좋음 초록
-  3: '#FFCA2C', // 보통 노랑
-  2: '#FB8A2E', // 나쁨 주황
-  1: '#EB4651' // 매우 나쁨 빨강
+  5: '#3D97F2', // 매우 좋음 파랑
+  4: '#45BD5C', // 좋음 초록
+  3: '#FFCB2E', // 보통 노랑
+  2: '#FF8A2E', // 나쁨 주황
+  1: '#EC3F46' // 매우 나쁨 빨강
 }
-export const LEVEL_STROKES: Record<Level, string> = { 5: '#1A4E9E', 4: '#1C6E33', 3: '#9C6A0C', 2: '#9E430F', 1: '#8E1F2A' }
+export const LEVEL_STROKES: Record<Level, string> = { 5: '#163F8C', 4: '#125C33', 3: '#A3660A', 2: '#97390D', 1: '#7A1020' }
 export const LEVEL_LABELS: Record<Level, string> = { 5: '매우 좋음', 4: '좋음', 3: '보통', 2: '나쁨', 1: '매우 나쁨' }
